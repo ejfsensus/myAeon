@@ -22,6 +22,9 @@ const AI_AND_SEARCH_AGENTS = [
   "meta-externalagent",
   "Amazonbot",
   "MistralAI-User",
+  "CCBot",
+  "Bytespider",
+  "cohere-ai",
 ];
 
 export default function robots(): MetadataRoute.Robots {

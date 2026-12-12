@@ -21,8 +21,8 @@ export const metadata: Metadata = {
     template: "%s · myAeon",
   },
   description:
-    "myAeon is a reflective astrology app: personal AI-generated readings, natal and transit charts, an interactive 3D solar system and conversations with Zeus.",
-  keywords: ["astrology", "birth chart", "natal chart", "astrology reading", "solar system", "zodiac"],
+    "Explore your sky, understand your patterns and meet the moment with myAeon. Personal astrology readings, birth charts, a 3D solar system and Zeus.",
+  keywords: ["astrology", "birth chart", "natal chart", "zodiac", "AI readings", "solar system"],
   /* Self-referencing canonical for every route; pages may override. */
   alternates: { canonical: "./" },
   openGraph: {
