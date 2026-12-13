@@ -25,13 +25,14 @@ export type BirthFormProps = {
   onConfirm: (input: BirthInput) => void; loading: boolean; confirming: boolean; profileConfirmed: boolean;
   status: string | null; usage: AstrologyUsage | null; enrichmentEnabled: boolean;
   formId?: string; hideSubmit?: boolean;
+  humanCheck?: React.ReactNode; submitBlocked?: boolean;
 };
-export default function BirthDetailsForm({ input, onChange, onSubmit, onConfirm, loading, confirming, profileConfirmed, status, formId, hideSubmit }: BirthFormProps) {
+export default function BirthDetailsForm({ input, onChange, onSubmit, onConfirm, loading, confirming, profileConfirmed, status, formId, hideSubmit, humanCheck, submitBlocked = false }: BirthFormProps) {
   const update = (patch: Partial<BirthInput>) => onChange({ ...input, ...patch });
   const location = (patch: Partial<ChartLocation>) => update({ location: { ...input.location, ...patch } });
   const placeReady = resolvedPlace(input.location);
   const busy = loading || confirming;
-  return <form id={formId} className="space-y-3 text-[var(--app-text)]" onSubmit={event => { event.preventDefault(); if (input.birthDate && placeReady) onSubmit(input, getSunSign(new Date(`${input.birthDate}T12:00:00Z`))); }}>
+  return <form id={formId} className="space-y-3 text-[var(--app-text)]" onSubmit={event => { event.preventDefault(); if (input.birthDate && placeReady && !submitBlocked) onSubmit(input, getSunSign(new Date(`${input.birthDate}T12:00:00Z`))); }}>
     <fieldset className="reading-mode"><legend>Reading length</legend><div role="group" aria-label="Reading length">{(["today", "full"] as const).map(mode => <button type="button" key={mode} aria-pressed={(input.mode ?? "today") === mode} onClick={() => update({ mode })}>{mode === "today" ? "Today · quick" : "Full reading"}</button>)}</div><p>{input.mode === "full" ? "Four horizons, with a spoken journey under ten minutes." : "A focused reading for your selected day, with music, speech and PDF."}</p></fieldset>
     <Field label="Name (optional)"><input className="birth-input" maxLength={80} value={input.name} onChange={e => update({ name: e.target.value })} placeholder="Your name" /></Field>
     <Field label="Birth date"><input className="birth-input" type="date" min="1900-01-01" max="2100-12-31" required value={input.birthDate} onChange={e => update({ birthDate: e.target.value })} /></Field>
@@ -64,7 +65,8 @@ export default function BirthDetailsForm({ input, onChange, onSubmit, onConfirm,
     <details className="text-xs"><summary className="min-h-8 cursor-pointer opacity-70">Use these details with Zeus before reading</summary>
     <button type="button" disabled={busy || !placeReady || !input.confirmed || !input.birthDate || (input.timeConfidence !== 'unknown' && !input.birthTime)} onClick={event => { if (event.currentTarget.form?.reportValidity()) onConfirm(input); }} className="min-h-11 w-full rounded-lg border border-[var(--panel-border)] px-3 text-sm disabled:opacity-40">{confirming ? 'Confirming…' : profileConfirmed ? 'Birth details confirmed for Zeus' : 'Confirm birth details for Zeus'}</button></details>
     {status && <p role="status" className="text-xs leading-5 text-astral-cyan">{publicMessage(status, 'Could not confirm birth details. Please try again.')}</p>}
-    {!hideSubmit && <button type="submit" disabled={busy || !input.birthDate || !input.confirmed} className="min-h-12 w-full rounded-lg bg-[#d4a437] px-3 text-sm font-semibold text-[#15120b] disabled:opacity-60">{loading ? 'Reading the stars…' : input.mode === 'full' ? 'Cast full reading' : 'Read today'}</button>}
+    {humanCheck}
+    {!hideSubmit && <button type="submit" disabled={busy || !input.birthDate || !input.confirmed || submitBlocked} className="min-h-12 w-full rounded-lg bg-[#d4a437] px-3 text-sm font-semibold text-[#15120b] disabled:opacity-60">{loading ? 'Reading the stars…' : input.mode === 'full' ? 'Cast full reading' : 'Read today'}</button>}
     <style jsx>{`.birth-input { width:100%; min-height:44px; background:var(--field-bg); border:1px solid var(--field-border); color:var(--field-text); padding:0.5rem 0.65rem; border-radius:0.5rem; font-size:1rem; } .birth-input:focus { outline:2px solid var(--astral-gold); outline-offset:2px; }`}</style>
   </form>;
 }

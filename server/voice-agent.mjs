@@ -4,6 +4,7 @@ import { astrology, providerConfigured } from './astrology.mjs';
 import { userIdentity } from './astrology-quota.mjs';
 import { contextSchema, agentSettings, buildPrompt, runFunction } from './agent-context.mjs';
 import { getArtifact } from './reading-artifacts.mjs';
+import { HUMAN_CHECK_FAILED, hasHumanPass, issueHumanPass, verifyRequestTurnstile } from './human-check.mjs';
 
 const sameOrigin = req => { try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; } };
 export function createVoiceAgent(options = {}) {
@@ -141,6 +142,13 @@ export function createVoiceAgent(options = {}) {
           const user = userIdentity(req.headers.cookie || '', process.env.NODE_ENV === 'production' || /^https:/.test(req.headers.origin || ''));
           owner = user.id; if (user.cookie) res.setHeader('Set-Cookie', user.cookie);
         } catch { context = { ...context, profileId: undefined, contextId: undefined }; }
+      }
+      // New conversations and text messages need a human pass or a fresh Turnstile token.
+      // Context refreshes for an existing ticket are already bound to that ticket.
+      if (!body.token && !hasHumanPass(req.headers)) {
+        if (!(await verifyRequestTurnstile(req.headers, 'zeus_session'))) { respond(res, 403, { error: HUMAN_CHECK_FAILED }); return true; }
+        const prior = res.getHeader('Set-Cookie');
+        res.setHeader('Set-Cookie', [...(prior ? [].concat(prior) : []), issueHumanPass()]);
       }
       if (typeof body.message === 'string') {
         if (!body.message.trim() || body.message.length > 2000) { respond(res,400,{error:'Please keep your message below 2,000 characters.'}); return true; }

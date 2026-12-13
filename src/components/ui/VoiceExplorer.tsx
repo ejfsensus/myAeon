@@ -6,6 +6,7 @@ import type { AgentSessionConfig } from "@deepgram/agents";
 import type { ReadingPayload, ZeusSource, ZeusReadingFocus } from "./types";
 import Link from "next/link";
 import { publicMessage } from "./chartPresentation";
+import { HUMAN_CHECK_FAILED, useTurnstile } from "@/lib/useTurnstile";
 type Props = { source?: ZeusSource; readingFocus?: ZeusReadingFocus | null; selectedFeature?: {name:string;frame:"natal"|"transit";date:string}|null; theme?: "dark" | "light"; profileId?: string; contextId?: string; onUsageRefresh: () => void; reading: ReadingPayload | null; viewedDate: string; selectedPlanet: string | null; onStart: () => void; open: boolean; onOpen: () => void; onClose: () => void };
 
 function Conversation({ theme, onEnd }: { theme: "dark" | "light"; onEnd: (error?: string) => void }) {
@@ -46,6 +47,11 @@ function Conversation({ theme, onEnd }: { theme: "dark" | "light"; onEnd: (error
 
 export default function VoiceExplorer({ source = "welcome", readingFocus = null, selectedFeature, theme = "dark", profileId, contextId, onUsageRefresh, reading, viewedDate, selectedPlanet, onStart, open, onOpen, onClose }: Props) {
   const [textMode, setTextMode] = useState(false);
+  // Zeus needs a human pass (set after a verified reading or session) or a fresh token.
+  const human = useTurnstile("zeus_session", open);
+  const humanRef = useRef(human);
+  humanRef.current = human;
+  const humanHeaders = (): Record<string, string> => humanRef.current.token ? { "cf-turnstile-response": humanRef.current.token } : {};
   const [question,setQuestion] = useState('');
   const [messages,setMessages] = useState<Array<{role:string;text:string}>>([]);
   const [asking,setAsking] = useState(false);
@@ -55,7 +61,7 @@ export default function VoiceExplorer({ source = "welcome", readingFocus = null,
     if(!value.trim()||asking)return;
     const controller=new AbortController();textRequest.current=controller;setAsking(true);setError(null);setQuestion('');
     setMessages(items=>[...items,{role:'You',text:value}]);
-    try {startRef.current();const response=await fetch('/api/explore/session',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({context:context.current,message:value,history:messages.slice(-6)})});const result=await response.json();if(!response.ok)throw new Error(result.error);setMessages(items=>[...items,{role:'Zeus',text:result.reply}]);}
+    try {startRef.current();const response=await fetch('/api/explore/session',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json',...humanHeaders()},body:JSON.stringify({context:context.current,message:value,history:messages.slice(-6)})}).finally(()=>humanRef.current.reset());const result=await response.json();if(!response.ok)throw new Error(result.error);setMessages(items=>[...items,{role:'Zeus',text:result.reply}]);}
     catch(error){if(!controller.signal.aborted)setError(publicMessage(error,'Could not reach Zeus. Please retry.'));}
     finally{if(textRequest.current===controller)setAsking(false);}
   };
@@ -73,7 +79,7 @@ export default function VoiceExplorer({ source = "welcome", readingFocus = null,
     url: `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/api/explore`, reconnect: { enabled: false },
     auth: { tokenFactory: async () => {
       startRef.current(); setError(null);
-      const response = await fetch("/api/explore/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ context: context.current }) });
+      const response = await fetch("/api/explore/session", { method: "POST", headers: { "Content-Type": "application/json", ...humanHeaders() }, body: JSON.stringify({ context: context.current }) }).finally(() => humanRef.current.reset());
       const data = await response.json();
       if (!response.ok) { setError(publicMessage(data.error, "Could not start conversation. Please try again.")); throw new Error("Session unavailable"); }
       token.current = data.token; return data.token;
@@ -105,6 +111,8 @@ export default function VoiceExplorer({ source = "welcome", readingFocus = null,
         <header className="flex shrink-0 items-center justify-between border-b border-[var(--panel-border)] px-5 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)]"><div><h2 id="voice-heading" className="text-lg font-medium">Talk to Zeus</h2><p className="mt-1 text-xs opacity-60">{focusLabel}</p></div><button ref={closeButton} onClick={onClose} aria-label="Close and end conversation" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"><X size={20} /></button></header>
         {error && <p role="alert" className="mx-5 mt-3 text-sm text-red-500">{error}</p>}
         <div className="zeus-mode" role="group" aria-label="Conversation mode"><button aria-pressed={!textMode} onClick={()=>{textRequest.current?.abort();setTextMode(false);}}>Voice</button><button aria-pressed={textMode} onClick={()=>{token.current=null;setTextMode(true);}}>Text · no microphone</button></div>
+        <div ref={human.containerRef} className="mx-5 mt-2 min-h-[65px] shrink-0" />
+        {human.failed && <p role="alert" className="mx-5 text-sm text-red-500">{HUMAN_CHECK_FAILED}</p>}
         {textMode ? <><div className="zeus-suggestions">{['Explain today’s sky','Help me understand my reading','Explore the selected placement'].map(q=><button key={q} disabled={asking} onClick={()=>void ask(q)}>{q}</button>)}</div><div className="zeus-text-log" role="log" aria-label="Conversation transcript">{messages.map((m,i)=><div key={i}><strong>{m.role}</strong><p>{m.text}</p></div>)}{asking&&<p role="status">Zeus is reflecting…</p>}</div><form className="zeus-text-form" onSubmit={e=>{e.preventDefault();void ask(question);}}><input aria-label="Message Zeus without a microphone" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={2000} placeholder="What would you like to explore?"/><button disabled={asking||!question.trim()}>Send</button></form></> : <AgentProvider key={sessionVersion} config={config} tts><Conversation theme={theme} onEnd={message => { token.current = null; onUsageRefresh(); setError(message || null); setSessionVersion(value => value + 1); }} /></AgentProvider>}
         <p style={{ display: viewportHeight && viewportHeight < 320 ? "none" : undefined }} className="shrink-0 border-t border-[var(--panel-border)] px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 text-xs leading-5 opacity-60">Audio, messages and selected chart facts are processed remotely when you start a conversation. Astrology offers reflection, not certainty. <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Privacy policy</Link></p>
       </section>

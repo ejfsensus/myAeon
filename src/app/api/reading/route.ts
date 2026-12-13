@@ -9,6 +9,7 @@ import {
   readingModelConfig, requestReadingJson, signedReadingAudio,
 } from "@/lib/readingGeneration";
 import { privateHeaders, readPrivateJson, requestFailure } from "@/lib/readingRequest";
+import { HUMAN_CHECK_FAILED, issueHumanPass, verifyRequestTurnstile } from "../../../../server/human-check.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,10 @@ export async function POST(req: Request) {
     const input = ReadingInputSchema.parse(await readPrivateJson(req, 10_000));
     if ((input.profileId || req.headers.has("origin")) && !sameRequestOrigin(req)) {
       return NextResponse.json({ error: "Request not allowed." }, { status: 403, headers: privateHeaders() });
+    }
+    // Every new reading needs a fresh, single-use human check.
+    if (!(await verifyRequestTurnstile(req.headers, "reading_new"))) {
+      return NextResponse.json({ error: HUMAN_CHECK_FAILED }, { status: 403, headers: privateHeaders() });
     }
     const { astrology, contextMetadata } = await import("../../../../server/astrology.mjs");
     const { requestIdentity } = await import("../../../../server/astrology-quota.mjs");
@@ -63,7 +68,10 @@ export async function POST(req: Request) {
     };
     const artifact = { ...response, ...signedReadingAudio(input.mode === "today" ? undefined : json?.audioScript, response) };
     saveArtifact(owner, artifact, context);
-    return NextResponse.json(artifact, { headers: { ...privateHeaders(cookie), "Server-Timing": `calculation;dur=${(calculated-started).toFixed(1)},generation;dur=${(generated-calculated).toFixed(1)},total;dur=${(performance.now()-started).toFixed(1)}` } });
+    const reply = NextResponse.json(artifact, { headers: { ...privateHeaders(cookie), "Server-Timing": `calculation;dur=${(calculated-started).toFixed(1)},generation;dur=${(generated-calculated).toFixed(1)},total;dur=${(performance.now()-started).toFixed(1)}` } });
+    // Follow-up audio, PDF and chart requests ride on this short-lived signed pass.
+    reply.headers.append("Set-Cookie", issueHumanPass());
+    return reply;
   } catch (error) {
     const failure = requestFailure(error, "Check your birth details, confirmed profile and sky date, then try again.");
     return NextResponse.json({ error: failure.error }, { status: failure.status, headers: privateHeaders(cookie) });

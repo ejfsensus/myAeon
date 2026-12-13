@@ -9,6 +9,7 @@ import type { AstrologyContext } from "@/lib/astrologyTypes";
 import { BirthChartSchema } from "@/lib/readingEnhancement";
 import { sameRequestOrigin } from "@/lib/serverRequest";
 import { ContextIdSchema, privateHeaders, readPrivateJson, requestFailure } from "@/lib/readingRequest";
+import { HUMAN_CHECK_FAILED, hasHumanPass } from "../../../../../server/human-check.mjs";
 import { ReadingGenerationError } from "@/lib/readingGeneration";
 import { PLANETS, getSunSign, longitudeToSign } from "@/lib/zodiac";
 
@@ -456,6 +457,7 @@ function renderReadingPdf(reading: ReadingPdfInput, provenance: string[], contex
 export async function POST(req: Request) {
   let cookie: string | null = null;
   if (!sameRequestOrigin(req)) return NextResponse.json({ error: "Request not allowed." }, { status: 403, headers: privateHeaders() });
+  if (!hasHumanPass(req.headers)) return NextResponse.json({ error: HUMAN_CHECK_FAILED }, { status: 403, headers: privateHeaders() });
   try {
     const parsed = PdfInputSchema.parse(await readPrivateJson(req, 150_000));
     const { astrology } = await import("../../../../../server/astrology.mjs");

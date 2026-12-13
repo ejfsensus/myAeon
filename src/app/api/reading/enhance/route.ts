@@ -5,6 +5,7 @@ import { sameRequestOrigin } from "@/lib/serverRequest";
 import { longitudeToSign } from "@/lib/zodiac";
 import { generatedReading, requestReadingJson, signedReadingAudio } from "@/lib/readingGeneration";
 import { privateHeaders, readPrivateJson, requestFailure } from "@/lib/readingRequest";
+import { HUMAN_CHECK_FAILED, hasHumanPass } from "../../../../../server/human-check.mjs";
 import {
   CHART_ADDENDUM_SCHEMA, CHART_ADDENDUM_PROMPT, TODAY_ENHANCEMENT_SCHEMA, TODAY_ENHANCEMENT_PROMPT,
   EnhancementInputSchema, ENHANCEMENT_SYSTEM_PROMPT, ENHANCEMENT_RESPONSE_SCHEMA, enhancementPrompt,
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   let cookie: string | null = null;
   if (!sameRequestOrigin(req)) return NextResponse.json({ error: "Request not allowed." }, { status: 403, headers: privateHeaders() });
+  if (!hasHumanPass(req.headers)) return NextResponse.json({ error: HUMAN_CHECK_FAILED }, { status: 403, headers: privateHeaders() });
   try {
     const input = EnhancementInputSchema.parse(await readPrivateJson(req, 100_000));
     const { astrology, contextMetadata } = await import("../../../../../server/astrology.mjs");

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { MAX_AUDIO_SCRIPT_CHARS } from "@/lib/readingAudio";
 import { AudioError, generateReadingAudio, getAudioConfig, verifyAudio } from "@/lib/deepgramAudio";
+import { HUMAN_CHECK_FAILED, hasHumanPass } from "../../../../../server/human-check.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ const InputSchema = z.object({
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
 export async function POST(req: Request) {
+  if (!hasHumanPass(req.headers)) return NextResponse.json({ error: HUMAN_CHECK_FAILED }, { status: 403, headers: privateHeaders });
   try {
     // Bound the body before parsing; allow JSON-escaped Unicode for a full script.
     const reader = req.body?.getReader();

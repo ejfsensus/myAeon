@@ -1,6 +1,7 @@
 import { masterKey, getMaster, pendingMaster, beginMaster, finishMaster } from './audio-master.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import WebSocket, { WebSocketServer } from 'ws';
+import { hasHumanPass } from './human-check.mjs';
 
 export function validReading(request, apiKey, now = Date.now()) {
   const { script, authorization: auth } = request || {};
@@ -44,8 +45,8 @@ export function attachReadingStream(server, otherUpgrade = () => {}, options = {
     }
     let sameOrigin = false;
     try { sameOrigin = new URL(req.headers.origin).host === req.headers.host; } catch {}
-    if (!sameOrigin || active >= 4) {
-      socket.end(`HTTP/1.1 ${sameOrigin ? '429 Too Many Requests' : '403 Forbidden'}\r\nConnection: close\r\n\r\n`);
+    if (!sameOrigin || !hasHumanPass(req.headers) || active >= 4) {
+      socket.end(`HTTP/1.1 ${sameOrigin && hasHumanPass(req.headers) ? '429 Too Many Requests' : '403 Forbidden'}\r\nConnection: close\r\n\r\n`);
       return;
     }
     wss.handleUpgrade(req, socket, head, client => wss.emit('connection', client));

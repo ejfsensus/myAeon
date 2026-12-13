@@ -1,6 +1,7 @@
 "use client";
 
 import BirthDetailsForm from "@/components/ui/BirthDetailsForm";
+import { HUMAN_CHECK_FAILED, HUMAN_CHECK_PENDING, useTurnstile } from "@/lib/useTurnstile";
 import AeonPreloader from "@/components/ui/AeonPreloader";
 import WelcomeScreen from "@/components/ui/WelcomeScreen";
 import Modal from "@/components/ui/Modal";
@@ -212,6 +213,10 @@ export default function Home({ initialDate }: { initialDate: string }) {
   const [zeusSource, setZeusSource] = useState<ZeusSource>("welcome");
   const [zeusReadingFocus, setZeusReadingFocus] = useState<ZeusReadingFocus | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
+  // Each new reading needs a fresh, single-use human check.
+  const human = useTurnstile("reading_new", detailsOpen);
+  const humanToken = human.token;
+  const resetHuman = human.reset;
   const openTour = useCallback(() => {
     setVoiceOpen(false);
     setHowItWorksOpen(false);
@@ -398,6 +403,10 @@ export default function Home({ initialDate }: { initialDate: string }) {
 
   const fetchReading = useCallback(
     async (input: BirthInput, s: ZodiacSign) => {
+      if (!humanToken) {
+        setError(HUMAN_CHECK_PENDING);
+        return;
+      }
       readingRequest.current?.abort();
       enhanceRequest.current?.abort();
       enhanceRequest.current = null;
@@ -418,7 +427,7 @@ export default function Home({ initialDate }: { initialDate: string }) {
         const res = await fetch("/api/reading", {
           method: "POST",
           signal: controller.signal,
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "cf-turnstile-response": humanToken },
           body: JSON.stringify({
             ...input,
             birthTime:
@@ -453,12 +462,14 @@ export default function Home({ initialDate }: { initialDate: string }) {
             ),
           );
       } finally {
+        // Tokens are single-use: prepare a fresh check for the next reading.
+        resetHuman();
         if (readingRequest.current === controller && currentKey.current === key)
           setLoading(false);
         void refreshUsage();
       }
     },
-    [isMobile, confirmProfile, fetchChart, refreshUsage],
+    [isMobile, confirmProfile, fetchChart, refreshUsage, humanToken, resetHuman],
   );
 
   const enhanceChart = useCallback(async () => {
@@ -906,6 +917,11 @@ export default function Home({ initialDate }: { initialDate: string }) {
             status={profileStatus}
             usage={usage}
             enrichmentEnabled={enrichmentEnabled}
+            humanCheck={<>
+              <div ref={human.containerRef} className="min-h-[65px]" />
+              {human.failed && <p role="alert" className="text-xs">{HUMAN_CHECK_FAILED}</p>}
+            </>}
+            submitBlocked={!humanToken}
           />
           {error && <p role="alert">{error}</p>}
         </Modal>
