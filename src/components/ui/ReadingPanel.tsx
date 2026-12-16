@@ -94,7 +94,7 @@ export default function ReadingPanel({
                 {pdfLoading ? "Making" : "PDF"}
               </button>
             )}
-            {reading && <label className="flex items-center gap-1 text-[10px]"><input type="checkbox" checked={includeCharts} onChange={event => setIncludeCharts(event.target.checked)} />Chart appendix</label>}
+            {reading && onDownloadPdf && <label className="flex items-center gap-1 text-[10px]"><input type="checkbox" checked={includeCharts} onChange={event => setIncludeCharts(event.target.checked)} />Chart appendix</label>}
             {sign && (
               <div className="text-3xl gold-text leading-none animate-glow rounded-full">
                 {reading?.sunSign.symbol ?? sign.glyph}

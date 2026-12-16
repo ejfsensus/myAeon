@@ -48,7 +48,8 @@ def calculate(job, data_dir):
     if importlib.metadata.version("pyswisseph") != "2.10.3.2":
         raise ValueError("Unexpected ephemeris runtime")
     confidence = job["confidence"]
-    if confidence not in {"known", "estimated"} or not 1 <= len(job["targets"]) <= 4:
+    include_svg = job.get("includeSvg", True)
+    if confidence not in {"known", "estimated"} or not isinstance(include_svg, bool) or not 1 <= len(job["targets"]) <= 4:
         raise ValueError("Invalid chart job")
     known = confidence == "known"
 
@@ -141,7 +142,7 @@ def calculate(job, data_dir):
         "snapshots": [export_subject(transit) for transit in transits],
         "chartContext": context,
     }
-    if known:
+    if known and include_svg:
         active_aspects = [{"name": name, "orb": 6} for _, name in ASPECTS]
         settings = {"active_aspects": active_aspects, "point_orb_adjustments": {}}
         natal_data = ChartDataFactory.create_natal_chart_data(natal, **settings)

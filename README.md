@@ -118,6 +118,7 @@ mobile controls, themes and chart rendering. Paid live checks require keys.
 - [Reading prompt](docs/reading-prompt.md)
 - [Voice agent and tools](docs/voice-agent.md)
 - [Reading audio](docs/reading-audio.md)
+- [External agent API, MCP & skill](docs/agent-api-and-skill.md)
 - [Product info sheet](docs/myAeon-product-info-sheet.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 

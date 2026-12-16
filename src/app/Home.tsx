@@ -5,7 +5,8 @@ import { HUMAN_CHECK_FAILED, HUMAN_CHECK_PENDING, useTurnstile } from "@/lib/use
 import AeonPreloader from "@/components/ui/AeonPreloader";
 import WelcomeScreen from "@/components/ui/WelcomeScreen";
 import Modal from "@/components/ui/Modal";
-import { PLANETS, getSunSign } from "@/lib/zodiac";
+import { PLANETS, ZODIAC_SIGNS, getSunSign } from "@/lib/zodiac";
+import { claimHandoffOnce, type AppLaunchParams } from "@/lib/appLaunch";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppHeader from "@/components/ui/AppHeader";
@@ -77,19 +78,38 @@ function formatSkyDate(value: string) {
   });
 }
 
-export default function Home({ initialDate }: { initialDate: string }) {
+export default function Home({
+  initialDate,
+  initialLaunch,
+}: {
+  initialDate: string;
+  initialLaunch?: AppLaunchParams;
+}) {
   const [birthInput, setBirthInput] = useState(() => ({
     ...initialBirthInput(),
-    readingDate: initialDate,
+    readingDate: initialLaunch?.date ?? initialDate,
+    ...(initialLaunch?.mode ? { mode: initialLaunch.mode } : {}),
+    ...(initialLaunch?.focus || initialLaunch?.capacity
+      ? {
+          preferences: {
+            ...(initialLaunch.focus ? { focus: initialLaunch.focus } : {}),
+            ...(initialLaunch.capacity ? { capacity: initialLaunch.capacity } : {}),
+          },
+        }
+      : {}),
   }));
   const [selectedFeature, setSelectedFeature] = useState<{
     name: string;
     frame: "natal" | "transit";
     date: string;
   } | null>(null);
-  const [welcome, setWelcome] = useState(true);
-  const [workspace, setWorkspace] = useState<"solar" | "chart" | "reading">(
-    "solar",
+  const [welcome, setWelcome] = useState(() => !initialLaunch?.view && !initialLaunch?.handoff);
+  const [workspace, setWorkspace] = useState<"solar" | "chart" | "reading">(() =>
+    initialLaunch?.view === "chart"
+      ? "chart"
+      : initialLaunch?.view === "reading"
+        ? "reading"
+        : "solar",
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [exploring, setExploring] = useState(false);
@@ -101,6 +121,8 @@ export default function Home({ initialDate }: { initialDate: string }) {
   } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
+  const [handoffLoading, setHandoffLoading] = useState(false);
+  const [handoffError, setHandoffError] = useState<string | null>(null);
   const [usage, setUsage] = useState<AstrologyUsage | null>(null);
   const [enrichmentEnabled, setEnrichmentEnabled] = useState(false);
   const [chart, setChart] = useState<{
@@ -199,20 +221,112 @@ export default function Home({ initialDate }: { initialDate: string }) {
   const [reading, setReading] = useState<ReadingWithChart | null>(null);
   const audio = useReadingAudio(reading);
   const [hoveredPlanet, setHoveredPlanet] = useState<PlanetVisual | null>(null);
-  const [selectedPlanet, setSelectedPlanet] = useState<PlanetVisual | null>(
-    null,
+  const [selectedPlanet, setSelectedPlanet] = useState<PlanetVisual | null>(() =>
+    initialLaunch?.planet
+      ? (PLANETS.find((p) => p.id === initialLaunch.planet) ?? null)
+      : null,
   );
-  const [flat, setFlat] = useState(false);
+  const [flat, setFlat] = useState(() => Boolean(initialLaunch?.flat));
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState<string>("");
   const [theme, setTheme] = useState<ThemeMode>("dark");
   const [themeReady, setThemeReady] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [introComplete, setIntroComplete] = useState(false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const [zeusSource, setZeusSource] = useState<ZeusSource>("welcome");
+  const [voiceOpen, setVoiceOpen] = useState(() => initialLaunch?.view === "zeus");
+  const [zeusSource, setZeusSource] = useState<ZeusSource>(() =>
+    initialLaunch?.view === "zeus"
+      ? initialLaunch.planet
+        ? "solar"
+        : "welcome"
+      : "welcome",
+  );
   const [zeusReadingFocus, setZeusReadingFocus] = useState<ZeusReadingFocus | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => {
+    const token = initialLaunch?.handoff;
+    if (!token) return;
+    let cancelled = false;
+    if (typeof window !== "undefined") {
+      window.history?.replaceState?.(null, "", "/app");
+    }
+    setHandoffError(null);
+    setHandoffLoading(true);
+    void claimHandoffOnce(token)
+      .then((claimed) => {
+        if (cancelled) return;
+        const nextDate = claimed.date || latestInput.current.readingDate;
+        const nextMode = claimed.reading?.mode ?? claimed.mode ?? latestInput.current.mode ?? "today";
+        const nextPreferences = claimed.reading?.meta?.preferences ?? claimed.preferences ?? latestInput.current.preferences;
+        const nextBirth = claimed.birthProfile
+          ? {
+              ...latestInput.current,
+              name: claimed.name ?? latestInput.current.name,
+              birthDate: claimed.birthProfile.birthDate,
+              birthTime: claimed.birthProfile.timeConfidence === "unknown" ? "" : (claimed.birthProfile.birthTime ?? ""),
+              timeConfidence: claimed.birthProfile.timeConfidence,
+              birthPlace: `${claimed.birthProfile.location.city}, ${claimed.birthProfile.location.nation}`,
+              location: claimed.birthProfile.location,
+              dstChoice: claimed.birthProfile.dstChoice,
+              confirmed: true,
+              readingDate: nextDate,
+              mode: nextMode,
+              preferences: nextPreferences,
+            }
+          : {
+              ...latestInput.current,
+              name: claimed.name ?? latestInput.current.name,
+              readingDate: nextDate,
+              mode: nextMode,
+              preferences: nextPreferences,
+            };
+        const nextKey = readingFingerprint(nextBirth);
+        const nextProfileFingerprint = profileFingerprint(nextBirth);
+        currentKey.current = nextKey;
+        latestInput.current = nextBirth;
+        setBirthInput(nextBirth);
+        if (claimed.profileId && claimed.birthProfile) {
+          setConfirmedProfile({ id: claimed.profileId, fingerprint: nextProfileFingerprint });
+          setProfileStatus("Birth details confirmed.");
+        }
+        if (claimed.context) {
+          setChart({ key: nextKey, context: claimed.context });
+          readingChart.current = claimed.context.id;
+        }
+        if (claimed.reading) {
+          setReading(claimed.reading);
+          const matchedSign = ZODIAC_SIGNS.find((z) => z.id === claimed.reading?.sunSign.id)
+            ?? (claimed.reading.sunSign.id === "uncertain"
+              ? { ...ZODIAC_SIGNS[0], id: "uncertain", name: claimed.reading.sunSign.name, glyph: claimed.reading.sunSign.symbol }
+              : null);
+          if (matchedSign) setSign(matchedSign);
+        }
+        if (claimed.planet) {
+          setSelectedPlanet(PLANETS.find((p) => p.id === claimed.planet) ?? null);
+        }
+        if (claimed.flat !== undefined) setFlat(claimed.flat);
+        setWelcome(false);
+        setDetailsOpen(false);
+        if (claimed.view === "zeus") {
+          setZeusSource(claimed.reading ? "reading" : claimed.context ? "chart" : claimed.planet ? "solar" : "welcome");
+          setVoiceOpen(true);
+        } else {
+          setVoiceOpen(false);
+          setWorkspace(claimed.view);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setHandoffError(publicMessage(err, "This handoff link has expired or has already been opened."));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setHandoffLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialLaunch?.handoff]);
   // Each new reading needs a fresh, single-use human check.
   const human = useTurnstile("reading_new", detailsOpen);
   const humanToken = human.token;
@@ -658,6 +772,16 @@ export default function Home({ initialDate }: { initialDate: string }) {
             Birth details <span aria-hidden>↗</span>
           </button>
         </div>
+        {handoffLoading && (
+          <p role="status" className="mx-auto mt-2 text-xs text-astral-cyan">
+            Opening your shared myAeon session…
+          </p>
+        )}
+        {handoffError && (
+          <p role="alert" className="mx-auto mt-2 text-xs text-red-400">
+            {handoffError}
+          </p>
+        )}
         {workspace === "solar" && (
           <>
             <div className="explore-controls">
@@ -814,11 +938,11 @@ export default function Home({ initialDate }: { initialDate: string }) {
                 </p>
                 <button
                   onClick={() => {
-                    changeBirthInput({ ...birthInput, mode: "today" });
+                    changeBirthInput({ ...birthInput, mode: birthInput.mode ?? "today" });
                     setDetailsOpen(true);
                   }}
                 >
-                  Read today
+                  {birthInput.mode === "full" ? "Cast full reading" : "Read today"}
                 </button>
               </div>
             )}
@@ -832,7 +956,7 @@ export default function Home({ initialDate }: { initialDate: string }) {
               selectedPlanet={selectedPlanet}
               selectedPlanetSign={selectedPlanetSign}
               selectedPlanetDegree={selectedPlanetDegree}
-              onDownloadPdf={handleDownloadPdf}
+              onDownloadPdf={reading?.meta?.provider === "agent-handoff" ? undefined : handleDownloadPdf}
               onClearSelectedPlanet={() => setSelectedPlanet(null)}
               onAskZeus={(focus) => openZeus("reading", focus)}
               onEnhanceChart={() => void enhanceChart()}

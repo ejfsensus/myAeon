@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
-import { SUPPORTIVE_GUIDANCE } from "../../server/supportive-guidance.mjs";
+import { SUPPORTIVE_GUIDANCE, usableGuidance } from "../../server/supportive-guidance.mjs";
 import { AUDIO_SCRIPT_PROMPT, resolveAudioScript } from "@/lib/readingAudio";
 import { authorizeAudio } from "@/lib/deepgramAudio";
 import {
@@ -138,11 +138,6 @@ export function insightSnapshot(context: import("@/lib/astrologyTypes").Astrolog
   return { timestamp: context.snapshots[0].at, sunLongitude: planets.find(p => p.name === "Sun")!.longitude, planets: PLANETS.map(p => ({ id: p.id, longitude: planets.find(q => q.name.toLowerCase() === p.id)?.longitude ?? 0, angleRad: 0 })) };
 }
 
-function usableGuidance(value: string) {
-  // Reading inputs contain no symptoms or dietary history. These assertions
-  // cannot be grounded in a chart or a request for gentler suggestions.
-  return !/(?:^|[.!?]\s+|\n\s*)your (?:(?:body|nervous system)\s+(?:is asking|needs|requires|demands)\b|energy is (?:low|depleted|blocked)\b)|\b(?:avoid|eliminate|cut out|give up)\s+(?:\w+\s+){0,2}(?:caffeine|sugar|medication|supplements)\b/i.test(value);
-}
 function safeParseSections(raw: unknown): Array<{ title: string; timeframe: string; body: string }> {
   if (!Array.isArray(raw)) return [];
   return raw

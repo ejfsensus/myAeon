@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import next from 'next';
 import { attachReadingStream } from './server/reading-stream.mjs';
 import { createVoiceAgent } from './server/voice-agent.mjs';
+import { createAgentApi } from './server/agent-api.mjs';
 import { rejectUnusedFrameworkEndpoint } from './server/http-guard.mjs';
 
 const dev = process.env.NODE_ENV !== 'production';
@@ -11,8 +12,10 @@ await app.prepare();
 const handle = app.getRequestHandler();
 const upgrade = app.getUpgradeHandler();
 const voice = createVoiceAgent();
+const agentApi = createAgentApi();
 const server = createServer(async (req, res) => {
   if (rejectUnusedFrameworkEndpoint(req, res)) return;
+  if (await agentApi.handle(req, res)) return;
   if (!(await voice.handle(req, res))) handle(req, res);
 });
 attachReadingStream(server, (req, socket, head) => voice.upgrade(req, socket, head, dev ? upgrade : (_req, unknownSocket) => unknownSocket.destroy()));

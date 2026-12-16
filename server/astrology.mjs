@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { anchors, dateSchema, LONDON, localInstant, validateProfile, wallParts } from './astrology-input.mjs';
 import { AstrologyError, digest } from './astrology-quota.mjs';
@@ -85,9 +85,9 @@ export function createAstrologyService(options = {}) {
     if (!owner || !item || item.owner !== owner) throw new AstrologyError('context_expired', 'Your confirmed chart context expired. Confirm your birth details again.', 410);
     return item;
   }
-  async function localChart(owner, job, validate, signal) {
+  async function localChart(owner, job, validate, signal, explicitKey = null) {
     abort(signal);
-    const key = digest(JSON.stringify({ owner, job, settings: SETTINGS, version: KERYKEION_VERSION, backend: ENGINE_BACKEND }));
+    const key = explicitKey || digest(JSON.stringify({ owner, job, settings: SETTINGS, version: KERYKEION_VERSION, backend: ENGINE_BACKEND }));
     prune(cache);
     if (cache.has(key)) return cache.get(key).data;
     let entry = pending.get(key);
@@ -133,21 +133,23 @@ export function createAstrologyService(options = {}) {
     return structuredClone(validated);
   }
   function getInterpretation(owner, contextId) { return structuredClone(owned(contexts, contextId, owner).reading || null); }
-  async function prepare(owner, profileId, selectedDate, horizons = false, signal) {
+  async function computeContext({ owner, profile, profileId, selectedDate, horizons = false, includeSvg = true, birthDateOnly = undefined, stateless = false, signal }) {
     abort(signal);
     const dates = horizons ? anchors(selectedDate) : [{ label: 'Today', date: dateSchema.parse(selectedDate), at: localInstant(selectedDate, '12:00', LONDON.timezone).toISOString() }];
-    const profile = resolveProfile(owner, profileId);
     const limitations = [], result = { serverOwned: Boolean(owner), id: randomBytes(24).toString('hex'), source: 'astronomy-engine', settings: SETTINGS, computedAt: new Date().toISOString(), selectedDate, profileId, targetTimezone: LONDON.timezone, confidence: profile?.timeConfidence || 'unconfirmed', natal: null, snapshots: [], limitations };
     if (!profile) limitations.push('No confirmed natal profile. No calculated natal chart, houses, Ascendant or natal aspects.');
     else if (profile.timeConfidence === 'unknown') limitations.push('Birth time is unknown. No natal Moon, houses, Ascendant or exact natal aspects are supplied; date-only Sun signs can be uncertain near a boundary.');
     else if (profile.timeConfidence === 'estimated') limitations.push('Birth time is estimated. Natal positions and aspects are approximate; houses and angles are omitted.');
     if (profile && Math.abs(profile.location.latitude) >= 66) limitations.push('Placidus is unavailable at polar latitudes. No alternative house system has been silently substituted.');
     const eligible = profile && profile.timeConfidence !== 'unknown' && Math.abs(profile.location.latitude) < 66;
+    const expectCharts = Boolean(profile?.timeConfidence === 'known' && includeSvg);
     let calculated;
     if (enabled() && eligible) {
       try {
         const natalRequest = birthSubject(profile);
-        calculated = await localChart(owner, { subject: natalRequest, confidence: profile.timeConfidence, targets: dates.map(target => transitSubject(target.at)) }, raw => {
+        const job = { subject: natalRequest, confidence: profile.timeConfidence, targets: dates.map(target => transitSubject(target.at)), ...(includeSvg === false ? { includeSvg: false } : {}) };
+        const explicitKey = stateless ? `stateless:${createHash('sha256').update(JSON.stringify({ job, settings: SETTINGS, version: KERYKEION_VERSION, backend: ENGINE_BACKEND })).digest('hex')}` : null;
+        calculated = await localChart(owner, job, raw => {
           const engine = engineSchema.parse(raw.engine);
           verifySubject(raw.natal, natalRequest.at, profile.location);
           const natal = normalizeSubject(raw.natal, profile.timeConfidence === 'known');
@@ -155,10 +157,10 @@ export function createAstrologyService(options = {}) {
           const snapshots = raw.snapshots.map((subject, index) => { verifySubject(subject, dates[index].at, LONDON); return normalizeSubject(subject, false); });
           const chartContext = z.string().min(1).max(32_000).parse(raw.chartContext);
           if (!chartContext.startsWith('<astrology_context') || !chartContext.endsWith('</astrology_context>') || /<!DOCTYPE|<!ENTITY/i.test(chartContext)) throw new Error('Invalid semantic context');
-          const charts = profile.timeConfidence === 'known' ? chartsSchema.parse(raw.charts) : undefined;
+          const charts = expectCharts ? chartsSchema.parse(raw.charts) : undefined;
           if (profile.timeConfidence !== 'known' && (raw.charts || /\bhouse\s*=|<(?:houses?|angles?)\b|Ascendant|Medium_Coeli|Descendant|Imum_Coeli/i.test(chartContext))) throw new Error('Uncertain house data');
           return { natal, snapshots, charts, chartContext, engine };
-        }, signal);
+        }, signal, explicitKey);
         result.engine = structuredClone(calculated.engine); result.chartContext = calculated.chartContext;
         if (calculated.charts) result.charts = structuredClone(calculated.charts);
         result.natal = { ...structuredClone(calculated.natal), aspects: aspectsBetween([...calculated.natal.planets, ...calculated.natal.angles]), at: natalRequest.at, source: 'Kerykeion' };
@@ -182,11 +184,63 @@ export function createAstrologyService(options = {}) {
     result.limitations = [...new Set(limitations)];
     result.synthesis = buildReadingSynthesis(result);
     if (profile) result.sunFoundation = birthSunFoundation(profile.birthDate, profile, result);
+    else if (birthDateOnly) result.sunFoundation = birthSunFoundation(dateSchema.parse(birthDateOnly), null, result);
     result.usage = null;
     if (owner) put(contexts, result.id, { owner, data: structuredClone(result) });
     return result;
   }
-  return { confirm, resolveProfile, resolveContext, prepare, saveInterpretation, getInterpretation, usage: async () => null, enabled };
+  async function prepare(owner, profileId, selectedDate, horizons = false, signal) {
+    abort(signal);
+    const profile = resolveProfile(owner, profileId);
+    return computeContext({ owner, profile, profileId, selectedDate, horizons, includeSvg: true, signal });
+  }
+  async function prepareStateless(rawProfile, selectedDate, opts = {}) {
+    abort(opts.signal);
+    let profile = null;
+    if (rawProfile != null) {
+      try { profile = validateProfile(rawProfile); }
+      catch (error) { throw new AstrologyError('invalid_profile', error instanceof Error && error.name !== 'ZodError' ? error.message : 'Check birthDate, timeConfidence, birthTime, location, timezone and consent.', 400); }
+    }
+    let validatedDate;
+    try { validatedDate = dateSchema.parse(selectedDate); }
+    catch { throw new AstrologyError('invalid_date', 'Use a valid date from 1900 to 2100 (YYYY-MM-DD).', 400); }
+    let validatedBirthDateOnly;
+    if (!profile && opts.birthDateOnly != null) {
+      try { validatedBirthDateOnly = dateSchema.parse(opts.birthDateOnly); }
+      catch { throw new AstrologyError('invalid_date', 'Use a valid birthDate from 1900 to 2100 (YYYY-MM-DD).', 400); }
+    }
+    const result = await computeContext({
+      owner: null,
+      profile,
+      profileId: undefined,
+      selectedDate: validatedDate,
+      horizons: Boolean(opts.horizons),
+      includeSvg: Boolean(opts.includeSvg),
+      birthDateOnly: validatedBirthDateOnly,
+      stateless: true,
+      signal: opts.signal,
+    });
+    if (profile) {
+      result.confirmedBirth = {
+        birthDate: profile.birthDate,
+        recordedLocalTime: profile.timeConfidence === 'unknown' ? null : profile.birthTime,
+        timezone: profile.location.timezone,
+        timeConfidence: profile.timeConfidence,
+        location: profile.location,
+      };
+    }
+    return result;
+  }
+  function importHandoff(owner, rawProfile, rawContext) {
+    if (!owner) throw new AstrologyError('identity_required', 'Confirm your chart with a private session.', 400);
+    const { profileId } = confirm(owner, rawProfile);
+    if (!rawContext || typeof rawContext !== 'object') return { profileId, contextId: null, context: null };
+    const context = { ...structuredClone(rawContext), id: randomBytes(24).toString('hex'), serverOwned: true, profileId };
+    delete context.confirmedBirth;
+    put(contexts, context.id, { owner, data: structuredClone(context) });
+    return { profileId, contextId: context.id, context };
+  }
+  return { confirm, resolveProfile, resolveContext, prepare, prepareStateless, importHandoff, saveInterpretation, getInterpretation, usage: async () => null, enabled };
 }
 // Next's route bundle and the custom voice server share the same process store.
 const key = Symbol.for('myAeon.astrology.local.v6');

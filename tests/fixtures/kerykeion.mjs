@@ -16,6 +16,6 @@ export function localWorkerFixture(job) {
     natal: subjectFixture(job.subject), snapshots: job.targets.map((subject, i) => subjectFixture(subject, 2 + i)),
     engine: { name: 'Kerykeion', version: '6.0.2', backend: 'swisseph-moshier' },
     chartContext: '<astrology_context><natal><point name="Sun" abs_pos="40"/></natal></astrology_context>',
-    ...(job.confidence === 'known' ? { charts: { natal: { dark: svg, light: svg }, transit: { dark: svg, light: svg } } } : {}),
+    ...(job.confidence === 'known' && job.includeSvg !== false ? { charts: { natal: { dark: svg, light: svg }, transit: { dark: svg, light: svg } } } : {}),
   };
 }

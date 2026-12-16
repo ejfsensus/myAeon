@@ -28,7 +28,7 @@ const AI_AND_SEARCH_AGENTS = [
 ];
 
 export default function robots(): MetadataRoute.Robots {
-  const disallow = ["/api/"];
+  const disallow = ["/api/", "/agent/"];
   return {
     rules: [
       { userAgent: "*", allow: "/", disallow },

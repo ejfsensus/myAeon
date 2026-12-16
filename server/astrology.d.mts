@@ -6,6 +6,8 @@ export type AstrologyService = {
   resolveProfile(owner: string, id?: string): BirthProfile | null;
   resolveContext(owner: string, id?: string): AstrologyContext | null;
   prepare(owner: string | null, profileId: string | undefined, date: string, horizons?: boolean, signal?: AbortSignal): Promise<AstrologyContext>;
+  prepareStateless(rawProfile: unknown, date: string, options?: { horizons?: boolean; includeSvg?: boolean; birthDateOnly?: string; signal?: AbortSignal }): Promise<AstrologyContext & { confirmedBirth?: { birthDate: string; recordedLocalTime: string | null; timezone: string; timeConfidence: string; location: BirthProfile['location'] } }>;
+  importHandoff(owner: string, rawProfile: unknown, context: AstrologyContext | null): { profileId: string; contextId: string | null; context: AstrologyContext | null };
   saveInterpretation(owner: string, contextId: string, reading: ReadingPayload): ReadingPayload;
   getInterpretation(owner: string, contextId: string): ReadingPayload | null;
   usage(owner?: string): Promise<null>;

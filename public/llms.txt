@@ -16,6 +16,11 @@ Key facts:
 - [App](https://myaeon.acuity.institute/app): the personal cosmic workspace.
 - [Privacy policy](https://myaeon.acuity.institute/privacy)
 
+## External Agent API & MCP
+- REST endpoints (`/agent/v1/health`, `/agent/v1/methodology`, `/agent/v1/sky`, `/agent/v1/locations`, `/agent/v1/chart`, `/agent/v1/reading-brief`, `/agent/v1/handoff`) and native Streamable HTTP MCP (`/agent/mcp`) provide Tropical/geocentric planetary data, offline Kerykeion chart calculations, grounded reading briefs (`today`, `full`, `natal-profile`, `planet-insight`, `conversation`, and `theory` across `myaeon` + 7 classical/alternative frames), and single-use `/app` handoff links.
+- External agent routes are Turnstile-free, authenticated via Bearer API key (with public rate-limited `/agent/v1/sky` and `/agent/v1/methodology`), and supply calculation facts, map boundaries, and instructions so the calling AI service generates text-only readings directly—never triggering DeepSeek, Deepgram audio, or PDF exports.
+- Portable Agent Skill: `skills/myaeon/` in the repository (includes comparative tradition references under `skills/myaeon/references/traditions/` and decision workflows under `skills/myaeon/workflows/`).
+
 ## Related
 - [Acuity Institute](https://acuity.institute/): parent project and open wisdom library.
 - [LumenNous](https://lumennous.acuity.institute/): contemplative prayer, practice and celestial reflection app from the same Institute.
