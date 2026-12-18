@@ -3,7 +3,7 @@
  * Zero-dependency CLI helper for myAeon's Turnstile-free /agent/v1/* endpoints.
  * Env:
  *   MYAEON_BASE_URL (default: https://myaeon.acuity.institute)
- *   MYAEON_API_KEY  (Bearer key for authenticated endpoints)
+ *   MYAEON_API_KEY  (or ACUITY_API_KEY: Acuity member acy_ key or Bearer token)
  */
 
 import { readFileSync } from 'node:fs';
@@ -58,7 +58,7 @@ async function request(baseUrl, apiKey, path, { method = 'GET', body } = {}) {
 async function main() {
   const { command, flags } = parseArgs(process.argv.slice(2));
   const baseUrl = (flags['base-url'] || process.env.MYAEON_BASE_URL || 'https://myaeon.acuity.institute').trim().replace(/\/+$/, '');
-  const apiKey = (flags['api-key'] || process.env.MYAEON_API_KEY || '').trim();
+  const apiKey = (flags['api-key'] || process.env.MYAEON_API_KEY || process.env.ACUITY_API_KEY || '').trim();
 
   if (command === 'help' || flags.help) {
     console.log([

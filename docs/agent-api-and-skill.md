@@ -12,18 +12,37 @@ This document covers myAeon's Turnstile-free external AI integration surface (`/
 
 ## Configuration & Cloudflare Turnstile Rules
 
+myAeon supports **Acuity.Auth OAuth 2.1** (RFC 9728 protected-resource discovery for MCP clients) and **`acy_` member API keys** (via `Authorization: Bearer <token>` or `x-api-key: <token>`), following the same contract as `lumenharmony` and `sacred-text-mcp`. Static `MYAEON_AGENT_API_KEYS` remain supported as an optional fallback.
+
 Add to server environment (`.env.local` or Railway service variables):
 
 ```bash
-MYAEON_AGENT_API_KEYS=replace-with-long-random-secret-key
+# Acuity.Auth OAuth 2.1 + acy_ member API key validation
+AUTH_VALIDATE_URL=https://auth.acuity.institute/internal/apikeys/validate
+AUTH_VALIDATE_AUTH=replace-with-BYOK_SERVICE_TOKEN_MCP
+AUTH_VALIDATE_TIMEOUT=3.0
+AUTH_CACHE_TTL=60.0
+OAUTH_RESOURCE=https://myaeon.acuity.institute/agent/mcp
+OAUTH_AUTHORIZATION_SERVER=https://auth.acuity.institute/api/auth
+OAUTH_SCOPES=openid profile offline_access
+
+# Optional static fallback keys (comma-separated, timing-safe verified)
+MYAEON_AGENT_API_KEYS=
 MYAEON_AGENT_PUBLIC_SKY=true
 MYAEON_AGENT_CORS_ORIGINS=
 MYAEON_PUBLIC_ORIGIN=https://myaeon.acuity.institute
 ```
 
+On the `acuity-auth` service, append `https://myaeon.acuity.institute/agent/mcp` to `MCP_RESOURCES` so OAuth 2.1 clients can authorise against myAeon's MCP endpoint.
+
+### RFC 9728 Protected Resource Metadata
+- `GET /.well-known/oauth-protected-resource` *(public)*
+- `GET /.well-known/oauth-protected-resource/agent/mcp` *(public)*
+- Unauthenticated requests to `/agent/mcp` and protected `/agent/v1/*` routes return `401` with `WWW-Authenticate: Bearer realm="myaeon-mcp", resource_metadata="<origin>/.well-known/oauth-protected-resource/agent/mcp"` (and `error="invalid_token"` when a presented credential is rejected). If the validator is unreachable or neither Acuity.Auth nor static keys are configured, requests fail closed with `503`.
+
 ### Cloudflare Turnstile / WAF Setup
 - **Keep Turnstile active** on `/api/reading`, `/api/reading/*`, `/api/explore/*`, and `/app`.
-- **Exclude `/agent/*` from Turnstile/managed challenges** in Cloudflare WAF (e.g., rule expression `starts_with(http.request.uri.path, "/agent/")`), relying instead on `Authorization: Bearer <key>` authentication and built-in per-client rate limiting (`60 req/min` standard, `20 req/min` Kerykeion chart computation).
+- **Exclude `/agent/*` and `/.well-known/oauth-protected-resource*` from Turnstile/managed challenges** in Cloudflare WAF (e.g., rule expression `starts_with(http.request.uri.path, "/agent/") or starts_with(http.request.uri.path, "/.well-known/oauth-protected-resource")`), relying instead on Acuity.Auth OAuth 2.1 / API key authentication and built-in per-member rate limiting (`60 req/min` standard, `20 req/min` Kerykeion chart computation, keyed by Acuity `sub`).
 
 ---
 

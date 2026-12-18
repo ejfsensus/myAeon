@@ -7,7 +7,7 @@ All external agent endpoints live on a dedicated Turnstile-free prefix (`/agent/
 ## 1. Native MCP Endpoint (`/agent/mcp`)
 
 - **Transport:** Stateless Streamable HTTP (`POST /agent/mcp`) using JSON-RPC 2.0.
-- **Auth:** `Authorization: Bearer <MYAEON_API_KEY>` (when required by deployment).
+- **Auth:** Sign in with **Acuity.Auth OAuth 2.1** (discovered automatically via `/.well-known/oauth-protected-resource/agent/mcp`), or pass a personal `acy_` Acuity member API key (or deployment static key) via `Authorization: Bearer <token>` or `x-api-key: <token>`.
 - **Tools Exposed:**
   1. `get_sky` — Live or dated (`date` or `at`) geocentric sky positions (Sun–Pluto + retrograde + dignities), <= 6° aspects, lunar phase bucket, Earth grounding note, and non-PII `webLinks`.
   2. `search_locations` — Resolve a city query to `{ city, nation, latitude, longitude, timezone }`.
@@ -30,7 +30,7 @@ All external agent endpoints live on a dedicated Turnstile-free prefix (`/agent/
 
 ## 2. REST Endpoints (`/agent/v1/*`) & CLI Helper
 
-You can call the REST endpoints directly or via [`../scripts/myaeon-cli.mjs`](../scripts/myaeon-cli.mjs) (env vars: `MYAEON_BASE_URL` defaulting to `https://myaeon.acuity.institute`, `MYAEON_API_KEY`):
+You can call the REST endpoints directly or via [`../scripts/myaeon-cli.mjs`](../scripts/myaeon-cli.mjs) (env vars: `MYAEON_BASE_URL` defaulting to `https://myaeon.acuity.institute`, `MYAEON_API_KEY` or `ACUITY_API_KEY` for personal `acy_` member keys):
 
 | Method & Path | Auth | Purpose |
 |---|---|---|

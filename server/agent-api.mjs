@@ -1,4 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import {
+  buildProtectedResourceMetadata,
+  buildWwwAuthenticate,
+  createAcuityValidator,
+  extractCredential,
+  PRM_PREFIX,
+  readAuthSettings,
+  ValidatorUnavailableError,
+} from './acuity-auth.mjs';
 import { z } from 'zod';
 import { astrology, contextMetadata } from './astrology.mjs';
 import { dateSchema, LONDON, localInstant, profileSchema } from './astrology-input.mjs';
@@ -421,11 +430,28 @@ export function createAgentApi(options = {}) {
     computeMax: options.rateLimit?.computeMax ?? 20,
   };
   const rateBuckets = new Map();
+  const authSettings = readAuthSettings(options, process.env, publicOrigin());
+  const validator = authSettings.authValidateUrl
+    ? createAcuityValidator({
+      url: authSettings.authValidateUrl,
+      authHeader: authSettings.authValidateAuth,
+      timeoutMs: authSettings.authValidateTimeoutMs,
+      ttlMs: authSettings.authCacheTtlMs,
+      resource: authSettings.oauthResource,
+      fetchImpl: options.validatorFetch || globalThis.fetch,
+      nowMs: options.nowMs,
+      wallClockMs: options.wallClockMs,
+    })
+    : null;
 
   function configuredKeys() {
     const raw = options.apiKeys !== undefined ? options.apiKeys : process.env.MYAEON_AGENT_API_KEYS;
     if (Array.isArray(raw)) return raw.map(k => String(k).trim()).filter(Boolean);
     return String(raw || '').split(',').map(k => k.trim()).filter(Boolean);
+  }
+
+  function acuityAuthConfigured() {
+    return Boolean(authSettings.authValidateUrl && authSettings.authValidateAuth);
   }
 
   function publicSkyEnabled() {
@@ -442,7 +468,7 @@ export function createAgentApi(options = {}) {
       return {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Session-Id',
+        'Access-Control-Allow-Headers': 'Authorization, x-api-key, Content-Type, Accept, Mcp-Session-Id, Last-Event-ID',
       };
     }
     if (origin && allowed.includes(origin)) {
@@ -450,31 +476,58 @@ export function createAgentApi(options = {}) {
         'Access-Control-Allow-Origin': origin,
         'Vary': 'Origin',
         'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Session-Id',
+        'Access-Control-Allow-Headers': 'Authorization, x-api-key, Content-Type, Accept, Mcp-Session-Id, Last-Event-ID',
       };
     }
     return {};
   }
 
-  function authenticate(req) {
+  function challengeHeaders(error = null) {
+    const prmUrl = authSettings.prmUrl || '';
+    return {
+      'WWW-Authenticate': buildWwwAuthenticate({ realm: 'myaeon-mcp', error, prmUrl }),
+    };
+  }
+
+  async function authenticate(req) {
     const keys = configuredKeys();
-    if (!keys.length) {
-      throw new ApiError('External agent API keys are not configured on this server.', 503);
+    if (!keys.length && !validator) {
+      throw new ApiError('External agent authentication is not configured on this server.', 503);
     }
-    const auth = String(req.headers.authorization || '');
-    const match = /^Bearer\s+(\S+)$/i.exec(auth);
-    if (!match) {
-      throw new ApiError('Missing or malformed Bearer token.', 401, { 'WWW-Authenticate': 'Bearer realm="myAeon"' });
+
+    const { token } = extractCredential(req);
+    if (!token) {
+      throw new ApiError('Missing or malformed credentials.', 401, challengeHeaders());
     }
-    const candidateDigest = sha256Buffer(match[1]);
-    let matched = false;
-    for (const key of keys) {
-      if (timingSafeEqual(candidateDigest, sha256Buffer(key))) matched = true;
+
+    if (keys.length) {
+      const candidateDigest = sha256Buffer(token);
+      let matched = false;
+      for (const key of keys) {
+        if (timingSafeEqual(candidateDigest, sha256Buffer(key))) matched = true;
+      }
+      if (matched) {
+        return `key:${sha256Hex(token).slice(0, 12)}`;
+      }
     }
-    if (!matched) {
-      throw new ApiError('Invalid API key.', 401, { 'WWW-Authenticate': 'Bearer realm="myAeon"' });
+
+    if (validator) {
+      let ident;
+      try {
+        ident = await validator.validate(token);
+      } catch (error) {
+        if (error instanceof ValidatorUnavailableError) {
+          throw new ApiError('Authentication backend unavailable.', 503, { 'Retry-After': '5' });
+        }
+        throw error;
+      }
+      if (ident) {
+        return ident.clientId;
+      }
+      throw new ApiError('Invalid or expired credentials.', 401, challengeHeaders('invalid_token'));
     }
-    return `key:${sha256Hex(match[1]).slice(0, 12)}`;
+
+    throw new ApiError('Invalid API key.', 401, challengeHeaders('invalid_token'));
   }
 
   function enforceRateLimit(req, bucket, clientId) {
@@ -892,6 +945,37 @@ export function createAgentApi(options = {}) {
       return false;
     }
     const { pathname, searchParams } = url;
+
+    if (pathname === PRM_PREFIX || pathname.startsWith(`${PRM_PREFIX}/`)) {
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+          'Access-Control-Max-Age': '86400',
+        });
+        res.end();
+        return true;
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(req, res, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD, OPTIONS' });
+        return true;
+      }
+      if (authSettings.prmPaths.has(pathname)) {
+        const body = JSON.stringify(buildProtectedResourceMetadata(authSettings));
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': String(Buffer.byteLength(body)),
+          'Cache-Control': 'public, max-age=300',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(req.method === 'HEAD' ? undefined : body);
+        return true;
+      }
+      sendJson(req, res, 404, { error: 'Not found.' });
+      return true;
+    }
+
     if (!pathname.startsWith('/agent/')) return false;
 
     if (req.method === 'OPTIONS') {
@@ -910,6 +994,8 @@ export function createAgentApi(options = {}) {
       if (pathname === '/agent/v1/health') {
         if (req.method !== 'GET') throw new ApiError('Method not allowed.', 405, { Allow: 'GET, OPTIONS' });
         enforceRateLimit(req, 'standard');
+        const staticKeysConfigured = configuredKeys().length > 0;
+        const acuityAuthEnabled = acuityAuthConfigured();
         sendJson(req, res, 200, {
           status: 'ok',
           service: 'myaeon-agent-api',
@@ -919,7 +1005,9 @@ export function createAgentApi(options = {}) {
           publicSky: publicSkyEnabled(),
           pdfOffered: false,
           deepseekUsed: false,
-          authConfigured: configuredKeys().length > 0,
+          authConfigured: staticKeysConfigured || acuityAuthEnabled,
+          acuityAuthEnabled,
+          oauthProtectedResourceMetadata: authSettings.prmUrl || null,
         });
         return true;
       }
@@ -934,7 +1022,7 @@ export function createAgentApi(options = {}) {
       if (pathname === '/agent/v1/sky') {
         if (req.method !== 'GET') throw new ApiError('Method not allowed.', 405, { Allow: 'GET, OPTIONS' });
         let clientId = null;
-        if (!publicSkyEnabled()) clientId = authenticate(req);
+        if (!publicSkyEnabled()) clientId = await authenticate(req);
         enforceRateLimit(req, 'standard', clientId);
         const dateParam = searchParams.get('date') || undefined;
         const atParam = searchParams.get('at') || undefined;
@@ -947,7 +1035,7 @@ export function createAgentApi(options = {}) {
 
       if (pathname === '/agent/v1/locations') {
         if (req.method !== 'GET') throw new ApiError('Method not allowed.', 405, { Allow: 'GET, OPTIONS' });
-        const clientId = authenticate(req);
+        const clientId = await authenticate(req);
         enforceRateLimit(req, 'standard', clientId);
         const data = await handleSearchLocations(searchParams.get('q') || '');
         sendJson(req, res, 200, data);
@@ -956,7 +1044,7 @@ export function createAgentApi(options = {}) {
 
       if (pathname === '/agent/v1/chart') {
         if (req.method !== 'POST') throw new ApiError('Method not allowed.', 405, { Allow: 'POST, OPTIONS' });
-        const clientId = authenticate(req);
+        const clientId = await authenticate(req);
         enforceRateLimit(req, 'compute', clientId);
         const body = await readJsonBody(req);
         const data = await handleCalculateChart(body, controller.signal);
@@ -966,7 +1054,7 @@ export function createAgentApi(options = {}) {
 
       if (pathname === '/agent/v1/reading-brief') {
         if (req.method !== 'POST') throw new ApiError('Method not allowed.', 405, { Allow: 'POST, OPTIONS' });
-        const clientId = authenticate(req);
+        const clientId = await authenticate(req);
         const body = await readJsonBody(req);
         enforceRateLimit(req, body?.birthProfile ? 'compute' : 'standard', clientId);
         const data = await handleGetReadingBrief(body, controller.signal);
@@ -976,7 +1064,7 @@ export function createAgentApi(options = {}) {
 
       if (pathname === '/agent/v1/handoff') {
         if (req.method !== 'POST') throw new ApiError('Method not allowed.', 405, { Allow: 'POST, OPTIONS' });
-        const clientId = authenticate(req);
+        const clientId = await authenticate(req);
         const body = await readJsonBody(req);
         enforceRateLimit(req, body?.birthProfile ? 'compute' : 'standard', clientId);
         const data = await handleCreateHandoff(body, controller.signal);
@@ -985,7 +1073,7 @@ export function createAgentApi(options = {}) {
       }
 
       if (pathname === '/agent/mcp') {
-        const clientId = options.requireAuthForMcp === false ? null : authenticate(req);
+        const clientId = options.requireAuthForMcp === false ? null : await authenticate(req);
         await handleMcp(req, res, clientId);
         return true;
       }
