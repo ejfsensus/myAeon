@@ -47,7 +47,7 @@ Only set `confirmed: true` and `providerConsent: true` after the user agrees. Ke
 
 ### 3. Fetch Grounded Data (MCP First, REST CLI Fallback)
 - **If connected via MCP (`/agent/mcp`):** Use `get_sky`, `search_locations`, `calculate_chart`, `get_reading_brief`, and `create_web_handoff`, and read `myaeon://grounding/*` resources (including `myaeon://grounding/comparative-traditions`) as needed.
-- **If using shell/REST (`/agent/v1/*`):** Run [`scripts/myaeon-cli.mjs`](scripts/myaeon-cli.mjs) (requires `MYAEON_BASE_URL` and `MYAEON_API_KEY` for authenticated endpoints; `sky` and `methodology` are public by default).
+- **If using shell/REST (`/agent/v1/*`):** Run [`scripts/myaeon-cli.mjs`](scripts/myaeon-cli.mjs) (requires `MYAEON_BASE_URL` and `MYAEON_API_KEY` or an Acuity member `ACUITY_API_KEY` (`acy_…`) for authenticated endpoints; `/agent/mcp` also supports Acuity.Auth OAuth 2.1 discovery; `sky` and `methodology` are public by default).
 - **Never** send requests to `/api/*` (those routes are browser-only and Turnstile-protected).
 
 ### 4. Generate Text-Only Output & Guardrails
