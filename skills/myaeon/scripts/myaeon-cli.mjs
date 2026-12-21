@@ -71,7 +71,7 @@ async function main() {
       '  health                                   Check /agent/v1/health',
       '  methodology                              Fetch /agent/v1/methodology',
       '  sky [--date YYYY-MM-DD] [--at ISO] [--planet id]',
-      '  snapshot [--date YYYY-MM-DD] [--at ISO] [--planet id] [--theme dark|light]',
+      '  snapshot [--date YYYY-MM-DD] [--at ISO] [--planet id] [--theme dark|light] [--format svg|png] [--width 250-2000 | --scale 0.5-4] [--out file]',
       '  locations --q "City"                     Search birthplace coordinates & timezone',
       '  chart --file payload.json | --json "{}"  Calculate stateless natal/transit chart',
       '  brief [--kind today|full|natal-profile|planet-insight|conversation|theory] [--frame myaeon|comparative|valens|1856|heindel|vedra|leo|parashara|lilly] [--date YYYY-MM-DD] [--depth standard|deep] [--planet id] [--focus connection|work|rest|inner] [--capacity low|steady|full] [--birth-date YYYY-MM-DD] [--file request.json]',
@@ -104,13 +104,46 @@ async function main() {
     if (flags.at) qs.set('at', flags.at);
     if (flags.planet) qs.set('planet', flags.planet);
     if (flags.theme) qs.set('theme', flags.theme);
+    const format = flags.format || 'svg';
+    if (format !== 'svg' && format !== 'png') {
+      console.error('--format must be svg or png');
+      process.exit(2);
+    }
+    if (format === 'png') {
+      if (flags.width) qs.set('width', flags.width);
+      if (flags.scale) qs.set('scale', flags.scale);
+    }
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
-    const res = await fetch(`${baseUrl}/agent/v1/sky/snapshot.svg${suffix}`, { headers });
+    const res = await fetch(`${baseUrl}/agent/v1/sky/snapshot.${format}${suffix}`, { headers });
+    if (format === 'png') {
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (!res.ok) {
+        console.error(bytes.toString('utf8'));
+        process.exit(1);
+      }
+      if (flags.out) {
+        const { writeFileSync } = await import('node:fs');
+        writeFileSync(flags.out, bytes);
+        console.error(`Wrote ${bytes.length} bytes to ${flags.out}`);
+      } else if (process.stdout.isTTY) {
+        console.error('PNG output is binary; pass --out <file> or redirect stdout.');
+        process.exit(2);
+      } else {
+        process.stdout.write(bytes);
+      }
+      return;
+    }
     const body = await res.text();
     if (!res.ok) {
       console.error(body);
       process.exit(1);
+    }
+    if (flags.out) {
+      const { writeFileSync } = await import('node:fs');
+      writeFileSync(flags.out, body);
+      console.error(`Wrote ${Buffer.byteLength(body)} bytes to ${flags.out}`);
+      return;
     }
     console.log(body);
     return;
