@@ -42,3 +42,21 @@ Across **both** myAeon Core and all seven comparative frameworks:
 3. **No death predictions or fatalistic decrees:** Technical classes such as *maraka*, *ayurdaya*, *balarishta*, *hyleg*, and killing directions may be named conceptually when asked, **never** used to announce a death date or compel an act.
 4. **No prescribed remedies or group rankings:** Do not prescribe mantras, gifts, or recitations as treatment, and do not use caste words or country-to-sign rankings.
 5. **No fabricated calculations or copyright verbatim copying:** Never invent uncalculated progressions, primary-direction arcs, horary figures, ayanamsas, or damaged OCR lines; paraphrase copyrighted sources (`Heindel`, `Leo`, `Santhanam/Parashara`, `Lilly`).
+
+---
+
+## 4. Expanded Corpus Companion References (Google Drive Import)
+
+In addition to the seven original `frame` IDs supported by `/agent/v1/reading-brief` (`valens`, `1856`, `heindel`, `vedra`, `leo`, `parashara`, `lilly`), the following five companion references are now wired directly into `/agent/v1/reading-brief`, `myaeon-cli.mjs`, and MCP grounding (`ptolemy`, `albiruni`, `bonatti`, `tajaka`, `carter`):
+
+| Frame ID | Companion Reference | Tradition / Authors | Primary Value for AI Agents & Readings | API Compatibility |
+|---|---|---|---|---|
+| `ptolemy` | [`ptolemy.md`](ptolemy.md) | **Ptolemy**, *Tetrabiblos* (Robbins 1940 vs. Ashmand 1822) | Elemental temperament mixing, 5-step mundane eclipse protocol, *Hierarchy of Causes*, *Ages of Man*, edition split (separating Ashmand's Placidean footnotes) | **High** (Tropical geocentric; whole-sign places vs. Placidus noted) |
+| `albiruni` | [`albiruni.md`](albiruni.md) | **Al-Bīrūnī**, *Kitāb al-Tafhīm* (§§347–530, Ramsay Wright 1934) | Comparative Greek/Persian/Arabic/Hindu taxonomy, Domicile > Exaltation > Term > Triplicity > Face, *ḥayyiz*/*munākara*, *al-mubtazz*, *firdārāt*, *intihāʾ*, *ikhtiyār* | **High w/ gate** (disable horizon *ḥayyiz*/angles on noon snapshots; ignore degraded §§436–437 OCR digits) |
+| `bonatti` | [`bonatti-dariot-gadbury.md`](bonatti-dariot-gadbury.md) | **Bonatti** (*Anima Astrologiae* + Cardan), **Dariot** (1598), **Gadbury** (*Doctrine of Nativities*, 1658) | 16 Operations, 17 Impediments, 14-Point Method, reception, cazimi/combustion; 4 Ways of Perfection, Essential vs. Accidental, 6° orb note; 4-layer timing stack (Profections → Revolutions → Directions → Transits), Antiscions, Apparent Time | **High** (Tropical geocentric; never run horary radicality on noon snapshots) |
+| `tajaka` | [`prashna-tantra.md`](prashna-tantra.md) | **Nilakantha**, *Prashna Tantra* (Tajaka horary) | *Seed–Flower–Fruit–Taste*, Tajaka aspect strengths & *Deeptamshas*, *Ithasala/Muthasila/Musaripha/Nakta/Yamaya/Kamboola*, ¼–Full scale, *Kalapinda* clock | **Double boundary** (aspects/speeds zodiac-invariant; signs/*Navamsa*/*Kalapinda* require ayanamsa; **horary ≠ nativity**) |
+| `carter` | [`carter-sepharial.md`](carter-sepharial.md) | **Carter** (*Some Principles*, post-1930) & **Sepharial** (1920) | **Direct standard-reading upgrades:** Chart Integration shapes, 2:2:1 weighting, congeniality, applying > separating, blind reading order, retrograde/stationary transit weighting, SR/LR Sun-transit trigger | **Very High** (Tropical, GMT noon, Placidus, Pluto in Carter) |
+| — | [`glossary.md`](glossary.md) | Corpus-wide terminology | Alphabetized definitions for all newly extracted classical & modern terms | Reference |
+| — | [`cheatsheet.md`](cheatsheet.md) | AI agent quick guide | Decision rules, API-boundary matrix, thresholds & defaults, instant QA tells/smells | Reference |
+| — | [`corpus-audit.md`](corpus-audit.md) | Provenance & OCR audit | Full 13-work disposition, Heindel 1918 delta, and **3 quarantined unreadable works** (*Brihat Samhita*, *Prasna Marga*, *Panchasiddhantika*) | Audit |
+

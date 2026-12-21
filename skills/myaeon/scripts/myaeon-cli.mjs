@@ -74,7 +74,7 @@ async function main() {
       '  snapshot [--date YYYY-MM-DD] [--at ISO] [--planet id] [--theme dark|light] [--format svg|png] [--width 250-2000 | --scale 0.5-4] [--out file]',
       '  locations --q "City"                     Search birthplace coordinates & timezone',
       '  chart --file payload.json | --json "{}"  Calculate stateless natal/transit chart',
-      '  brief [--kind today|full|natal-profile|planet-insight|conversation|theory] [--frame myaeon|comparative|valens|1856|heindel|vedra|leo|parashara|lilly] [--date YYYY-MM-DD] [--depth standard|deep] [--planet id] [--focus connection|work|rest|inner] [--capacity low|steady|full] [--birth-date YYYY-MM-DD] [--file request.json]',
+      '  brief [--kind today|full|natal-profile|planet-insight|conversation|theory] [--frame myaeon|comparative|valens|1856|heindel|vedra|leo|parashara|lilly|ptolemy|albiruni|bonatti|tajaka|carter] [--date YYYY-MM-DD] [--depth standard|deep] [--planet id] [--focus connection|work|rest|inner] [--capacity low|steady|full] [--birth-date YYYY-MM-DD] [--file request.json]',
       '  audio --file payload.json | --json "{}"  Opt-in narration via POST /agent/v1/audio',
       '  handoff --file handoff.json | --json "{}"',
     ].join('\n'));

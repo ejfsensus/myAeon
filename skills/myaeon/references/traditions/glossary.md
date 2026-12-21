@@ -1,0 +1,43 @@
+# Astrological Traditions Glossary (Corpus Import)
+
+Concise alphabetized reference for terms introduced by the newly extracted classical and modern works. For existing 7-tradition terms, see [`frameworks.md`](frameworks.md), [`leo.md`](leo.md), [`parashara.md`](parashara.md), and [`lilly.md`](lilly.md).
+
+- **Al-Mubtazz** — Planet holding the highest weighted essential dignity score (*al-shahādāt*) in a degree (Al-Bīrūnī §495).
+- **Alchecohol** — Planetary advancement/profection or forward-moving operation in Bonatti's 16 Operations (Bonatti Cons. 4).
+- **Almugea** — Dignity gained by a planet being properly occidental of the Sun or oriental of the Moon in matching sign sequence (Dariot p. 72).
+- **Almuten / Lord of the Geniture** — Planet surpassing all others across essential and accidental dignities in a nativity (Gadbury Ch. 14; Bonatti; Dariot).
+- **Animodar** — Pre-natal syzygy rectification method checking the dominant ruler of the preceding New/Full Moon to refine the rising degree (Ptolemy III.2).
+- **Antiscion / Contra-Antiscion** — Solstice-mirror degree across the Cancer–Capricorn axis (`180° − lon` / `360° − lon`) (Gadbury Ch. 7).
+- **Applying vs. Separating** — Whether a faster planet is moving *toward* (building momentum) or *away from* (receding context) exact aspect (Carter; Dariot; Bonatti; *Prashna Tantra*).
+- **Avasthas (Tajaka)** — Ten planetary states indicating ease, sorrow, loss, or vigor in horary judgment (*Deeptha*, *Deena*, *Swastha*, etc.) (*Prashna Tantra* Ch. 1, vv.7–10).
+- **Besievement (*Ḥiṣār*)** — A planet separating from one challenging planet and applying to another without perfect reception (Bonatti Cons. 5–6; Al-Bīrūnī).
+- **Cazimi** — Planet within **16′–17′** of exact Sun conjunction ("heart of the Sun"); classically strengthens rather than weakens (Bonatti Cons. 52–53; Al-Bīrūnī).
+- **Chart Integration** — Whole-chart aspect formation taxonomy: *non-integration*, *satellitium* (stellium), *grand cross*, *T-square*, *grand trine*, *fan*, or *mixed* (Carter Ch. 2).
+- **Chronocrator** — Time-lord ruling an annual, monthly, or daily chapter of life (Ptolemy IV.10; Valens).
+- **Collection of Light (*Algemei*)** — Two un-aspected significators both applying to a *slower, weightier* planet that receives them (Bonatti Cons. 4; Dariot Ch. XX; cf. Tajaka *Yamaya*).
+- **Combustion / Under the Beams** — Close proximity to the Sun; Bonatti measures Moon combustion from 15° applying to 12° separating (Bonatti Cons. 5; Al-Bīrūnī).
+- **Congeniality** — Carter's principle that aspect quality depends on the *natures* of the planets involved; squares can energize gentle planets, while trines can breed inertia (Carter Ch. 2).
+- **Deeptamshas (Orbs)** — Tajaka planet-specific aspect orbs: Sun 15°, Moon 12°, Mars 8°, Mercury 7°, Jupiter 9°, Venus 7°, Saturn 9° (*Prashna Tantra* Ch. 4, vv.52–53).
+- **Easarapha / Musaripha** — Separating Tajaka aspect (faster planet ahead by ~1°+); indicates past/receding matters (*Prashna Tantra* Ch. 2, v.3; Ch. 4).
+- **Firdārāt** — Persian planetary period sequence with sub-period rulers, ordered differently for day and night births (Al-Bīrūnī §§438–439).
+- **Ḥayyiz / Ḥalb / Munākara** — Arabic sect alignment: diurnal planet above horizon by day (or nocturnal below by night) in a matching-gender sign (*ḥayyiz*); *munākara* is contention across opposing domiciles (Al-Bīrūnī §§496–497; Bonatti Cons. 40–41; Gadbury p. 32).
+- **Hylegiacal Points** — Five primary directional receivers: Ascendant, Midheaven, Sun, Moon, Part of Fortune (Gadbury pp. 63, 101; cf. Ptolemy III.10 prorogation).
+- **Ikhtiyār (Elections)** — Choosing an auspicious moment by placing benefics favorably relative to the Ascendant, Moon, and topic significator (Al-Bīrūnī §527).
+- **Intihāʾ (Terminus)** — Profection advancing a conjunction degree or ascendant **1 sign per year** (Al-Bīrūnī §517).
+- **Interception (Denial of Aspect)** — A faster planet interposing its beams between two slower bodies approaching exact aspect (Dariot p. 202).
+- **Ithasala / Muthasila** — Applying Tajaka aspect (faster planet behind slower within orb; *Muthasila* = tight within 1′–30″); zodiac-invariant geometry (*Prashna Tantra* Ch. 4).
+- **Kalapinda / Gunaka** — Tajaka horary timing calculation using sidereal Lagna minutes, equinoctial shadow, and planetary multipliers (*Prashna Tantra* Ch. 4, vv.15–20).
+- **Kamboola** — Tajaka yoga pairing an *Ithasala* between two planets with a simultaneous *Ithasala* to the Moon (*Prashna Tantra* Ch. 4).
+- **Mesha Sankranti** — Sidereal Aries solar ingress chart mapped onto a natal *Bhava* to highlight annual house themes (*Prashna Tantra* Ch. 4, vv.43–48).
+- **Moiety** — Half-orb (circle of radiation) of a planet used to test aspect application/separation (Dariot p. 62; Al-Bīrūnī §436).
+- **Naibod's Measure** — Primary-direction conversion rate using mean daily solar motion (~59′08″/year) alongside Ptolemy's `1° = 1 year` (Gadbury Ch. 31).
+- **Nakta** — Translation of light in Tajaka horary by a *faster* third planet bridging two un-aspected significators (*Prashna Tantra* Ch. 4).
+- **Profections (Threefold)** — Advancing natal Ascendant/MC/Sun by 1 whole sign per year (annual), month (mensurnal), or day (diurnal) (Gadbury Ch. 35).
+- **Prorogation** — Semi-arc primary direction of a life-giver (*prorogator*) to promittors (Ptolemy III.10). *(Historical theory only; never used for lifespan prediction.)*
+- **Radical Promise** — Rule that a direction or transit activates what already exists in the natal chart rather than inventing new traits from scratch (Carter Ch. 10; Gadbury).
+- **Reception (*Qabūl* / *Alcohol*)** — Planetary placement in another planet's essential dignity; *perfect reception* (domicile, exaltation, or two lesser dignities) eases hard aspects (Bonatti Cons. 4; Al-Bīrūnī; Dariot).
+- **Sālkhudāh** — Lord of the solar-return year chosen from dignified angular → succedent → ascendant-aspecting planet (Al-Bīrūnī §520).
+- **Seed–Flower–Fruit–Taste** — Tajaka reading hierarchy: Moon (*seed*), Lagna (*flower*), Navamsa Lagna (*fruit*), House (*taste*) (*Prashna Tantra* Ch. 4, v.10).
+- **Translation of Light (*Annecad*)** — A lighter/faster planet separates from one significator and applies to another, acting as messenger or intermediary (Bonatti Cons. 4; Dariot Ch. XX).
+- **Void of Course (*Gastalcobal*)** — A planet (especially the Moon) completing no further major applying aspect before leaving its current sign (Bonatti Cons. 4–5; Dariot).
+- **Yamaya** — Collection of light in Tajaka horary by a *slower* third planet receiving aspects from two un-aspected significators (*Prashna Tantra* Ch. 4).

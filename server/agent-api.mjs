@@ -79,7 +79,7 @@ const PLANET_NAMES = {
 
 const ALL_PLANET_IDS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'earth'];
 const VISUAL_PLANET_IDS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
-const VALID_FRAMES = ['myaeon', 'comparative', 'valens', '1856', 'heindel', 'vedra', 'leo', 'parashara', 'lilly'];
+const VALID_FRAMES = ['myaeon', 'comparative', 'valens', '1856', 'heindel', 'vedra', 'leo', 'parashara', 'lilly', 'ptolemy', 'albiruni', 'bonatti', 'tajaka', 'carter'];
 
 const planetEnum = z.enum(ALL_PLANET_IDS);
 const visualPlanetEnum = z.enum(VISUAL_PLANET_IDS);
@@ -511,10 +511,10 @@ const MCP_PROMPTS = [
   },
   {
     name: 'myaeon_comparative_theory',
-    description: 'Answer broad or comparative astrological theory queries across myAeon and 7 classical/alternative frameworks while keeping maps separated and enforcing stop lines.',
+    description: 'Answer broad or comparative astrological theory queries across myAeon and 12 classical and modern frameworks while keeping maps separated and enforcing stop lines.',
     arguments: [
       { name: 'question', description: 'Astrological theory, technique, or comparative tradition question', required: false },
-      { name: 'frame', description: 'Optional frame: myaeon, comparative, valens, 1856, heindel, vedra, leo, parashara, or lilly', required: false },
+      { name: 'frame', description: 'Optional frame: myaeon, comparative, valens, 1856, heindel, vedra, leo, parashara, lilly, ptolemy, albiruni, bonatti, tajaka, or carter', required: false },
       { name: 'date', description: 'Optional sky date YYYY-MM-DD', required: false },
     ],
   },

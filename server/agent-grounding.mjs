@@ -253,12 +253,52 @@ export const COMPARATIVE_TRADITIONS = {
     apiCompatibility: 'Strict Horary vs. Nativity Boundary: myAeon computes birth or London-noon sky figures, NOT a horary figure erected for the exact moment and place a question was asked.',
     stopLines: 'Never simulate a horary judgment without an actual question-moment figure, and never fabricate missing term/face tables, corrupted OCR text, or unrecovered Book 3 direction rates.',
   },
+  ptolemy: {
+    name: 'Claudius Ptolemy (Tetrabiblos)',
+    source: 'Claudius Ptolemy, Tetrabiblos (Robbins 1940 Loeb primary; Ashmand 1822 separated from Placidean footnotes)',
+    zodiacAndMap: 'Tropical geocentric, four angles + whole-sign places (not Placidus), Aristotelian temperament mixing, sect, fixed-order Lot of Fortune (Asc + Moon - Sun)',
+    timingClock: 'Ages of Man (Moon → Saturn), semi-arc prorogation, annual/monthly/daily chronocrators, and live ingresses/syzygies',
+    apiCompatibility: 'High compatibility (Tropical longitudes and major aspects; 6° orb is a tighter salience filter than whole-sign aspects). On London-noon snapshots, disable Animodar rectification, prorogation, horizon class rules, and Lot of Fortune.',
+    stopLines: 'Do not attribute Ashmand’s Placidean footnotes, Keplerian minor aspects, or Centiloquy appendix to Ptolemy; never predict lifespan, diagnose illness, or use ethnic/national characterizations.',
+  },
+  albiruni: {
+    name: 'Al-Bīrūnī (Kitāb al-Tafhīm)',
+    source: 'Al-Bīrūnī, Book of Instruction in the Elements of the Art of Astrology (Ramsay Wright 1934, §§347–530)',
+    zodiacAndMap: 'Comparative Greek/Persian/Arabic/Hindu taxonomy; primarily Tropical geocentric, 12 buyūt, Domicile > Exaltation > Term > Triplicity > Face, ḥayyiz/ḥalb/munākara, al-mubtazz',
+    timingClock: 'Firdārāt (diurnal/nocturnal sequences), intihāʾ (1 sign/yr profection), and sālkhudāh (solar-return year lord)',
+    apiCompatibility: 'High compatibility with birth-time gate: disable horizon ḥayyiz, sālkhudāh angularity, haylāj/kadkhudāh, and ikhtiyār angles on London-noon snapshots; ignore degraded §§436–437 OCR orb numerals.',
+    stopLines: 'Label Greek, Persian, Arabic, and Hindu variants distinctly; ignore Hindu sidereal branches without a declared ayanamsa; keep haylāj/kadkhudāh longevity and bodily lists strictly historical.',
+  },
+  bonatti: {
+    name: 'Medieval & Early Modern Western Lineage (Bonatti, Dariot & Gadbury)',
+    source: 'Bonatti (Anima Astrologiae + Cardan, Coley 1676 / Serjeant 1886), Dariot (1598), and Gadbury (Doctrine of Nativities, 1658)',
+    zodiacAndMap: 'Tropical geocentric, essential vs. accidental dignity, reception, hayz, cazimi (≤17′)/combustion, 16 Operations, 4 Ways of Perfection, Antiscions, Almuten, Apparent Solar Time',
+    timingClock: 'Gadbury’s 4-layer stack: Threefold Profections (annual/mensurnal/diurnal) → Annual Revolutions & Planetary Returns → Primary Directions (Ptolemy/Maginus/Naibod) → Daily Transits',
+    apiCompatibility: 'High compatibility (Tropical geocentric + Apparent Time). Never run Bonatti horary radicality rejection on synthetic London-noon snapshots, and never invent uncomputed primary-direction arcs or OCR table digits.',
+    stopLines: 'Keep Cardan’s anti-dogmatism (“never pronounce anything absolutely”); quarantine anaretic/killing-planet rules, Gadbury Ch. 19 violent-death catalogs, and Dariot/Cardan decumbiture or medical chapters.',
+  },
+  tajaka: {
+    name: 'Nilakantha (Prashna Tantra / Tajaka Horary)',
+    source: 'Sri Neelakanta, Prashna Tantra (clean 4-chapter English translation)',
+    zodiacAndMap: 'Question-moment horary chart using Seed–Flower–Fruit–Taste (Moon, Lagna, Navamsa Lagna, Bhava), Tajaka aspect strengths, Deeptamshas orbs, Ithasala/Muthasila/Musaripha/Nakta/Yamaya/Kamboola',
+    timingClock: 'Kalapinda / Gunaka horary timing clock (requires sidereal Lagna minutes + equinoctial shadow) and Mesha Sankranti → natal Bhava bridge',
+    apiCompatibility: 'Double Boundary: Tajaka aspect angles and applying/separating speeds are zodiac-invariant, BUT sign rulerships, Navamsa, Mesha Sankranti, and Kalapinda require a declared sidereal ayanamsa; horary rules apply ONLY to a question-moment chart, never a nativity or London-noon snapshot.',
+    stopLines: 'Exclude caste/varna mappings, death/longevity verdicts, missing-person dead/alive declarations, medical diagnoses, theft accusations, and fetal outcome predictions.',
+  },
+  carter: {
+    name: 'Modern Western Synthesis (Carter & Sepharial)',
+    source: 'Charles E. O. Carter (Some Principles of Horoscopic Delineation, post-1930) & Sepharial (How to Make and Read Your Own Horoscope, 1920)',
+    zodiacAndMap: 'Tropical geocentric, Placidus (explicit in Carter, implicit in Sepharial), GMT noon ephemeris, Pluto (Carter), 2:2:1 weighting, Chart Integration shapes, congeniality, applying > separating',
+    timingClock: 'Radical Promise + retrograde/stationary transit weighting + Solar/Lunar Return Sun-transit triggers (and Carter secondary/symbolic directions when computed externally)',
+    apiCompatibility: 'Very high compatibility: aligns directly with myAeon Tropical Apparent Geocentric, Placidus (when known and |lat|<66°), London-noon snapshots, and 6° major aspects (omitting minor 45°/135° aspects and parallel declination).',
+    stopLines: 'Keep non-deterministic and non-diagnostic; extract only general temperament dynamics from Carter’s historical Ch. 6–8 case studies and strip fatalistic eclipse/end-of-life phrasing from Sepharial.',
+  },
   comparative: {
     name: 'Multi-Frame Comparative Synthesis',
-    source: 'myAeon Core + Seven Classical & Alternative Frameworks',
-    zodiacAndMap: 'Explicit side-by-side comparison across Tropical geocentric, Hellenistic whole-sign, Sidereal, Horary, and Heliocentric maps without silent blending',
+    source: 'myAeon Core + Classical & Modern Astrological Frameworks',
+    zodiacAndMap: 'Explicit side-by-side comparison across Tropical geocentric, Hellenistic whole-sign, Sidereal, Horary/Tajaka, and Heliocentric maps without silent blending',
     timingClock: 'Each framework retains its own timing mechanism (none averaged or merged across frames)',
-    apiCompatibility: 'Applies every frame’s boundary rule simultaneously: Tropical geocentric outputs from /agent/* cannot pass silently into Parashara sidereal rashis or Vedra heliocentric planet positions.',
+    apiCompatibility: 'Applies every frame’s boundary rule simultaneously: Tropical geocentric outputs from /agent/* cannot pass silently into Parashara sidereal rashis, Tajaka sidereal signs, or Vedra heliocentric planet positions.',
     stopLines: 'Present each tradition in its own pass, then summarize under Where they agree, Where they measure different things, and Where they contradict.',
   },
 };
@@ -266,7 +306,7 @@ export const COMPARATIVE_TRADITIONS = {
 export const COMPARATIVE_THEORY_GUIDANCE = {
   metaVoice: 'Editorial, clear, frame-disciplined, non-evangelical, and warm without false certainty. Speak faithfully within a named frame when one is requested, or step cleanly outside to compare frameworks side by side.',
   coreRules: [
-    'Name the active frame (myaeon, valens, 1856, heindel, vedra, leo, parashara, lilly, or comparative) before interpreting any placement or rule.',
+    'Name the active frame (myaeon, valens, 1856, heindel, vedra, leo, parashara, lilly, ptolemy, albiruni, bonatti, tajaka, carter, or comparative) before interpreting any placement or rule.',
     'Keep each map, zodiac, house system, and timing clock strictly separate; never cross calculation frames silently.',
     'Weigh testimonies and modifying conditions before judging rather than emitting isolated cookbook sentences.',
     'Do not back-project one tradition’s vocabulary (e.g., modern psychological intent, evolutionary karma, or sidereal nakshatras) onto an incompatible tradition.',
@@ -274,9 +314,9 @@ export const COMPARATIVE_THEORY_GUIDANCE = {
   ],
   apiBoundaryRules: [
     'myAeon /agent/* outputs Tropical Apparent Geocentric positions and Placidus houses (when birth time is known and |latitude| < 66°).',
-    'Sidereal (Parashara): NEVER interpret myAeon Tropical longitudes as sidereal rashis unless a user supplies an explicit ayanamsa and sidereal conversion.',
+    'Sidereal (Parashara / Tajaka sign rules): NEVER interpret myAeon Tropical longitudes as sidereal rashis unless a user supplies an explicit ayanamsa and sidereal conversion.',
     'Heliocentric (Vedra): Sun/Earth opposite signs relate safely to myAeon sunFoundation, but NEVER feed geocentric /agent/v1/sky planet longitudes into Vedra heliocentric planet laws.',
-    'Horary (Lilly), Primaries (1856), Rising Times/Lots (Valens), and Adjusted Progressions (Heindel) require their own external calculation engines when exact charts/arcs are asked for.',
+    'Horary (Lilly / Tajaka), Primaries (1856 / Gadbury), Rising Times/Lots (Valens), and Adjusted Progressions (Heindel) require their own external calculation engines when exact charts/arcs are asked for.',
   ],
   unifiedStopLines: [
     'Text readings in chat by default: never offer PDFs or invoke DeepSeek. Synthesize audio only on explicit user opt-in via synthesize_reading_audio (never autoplay).',
@@ -297,6 +337,21 @@ function frameWarningsFor(frame, hasContext, hasSky) {
   }
   if (frame === 'lilly' || frame === 'comparative') {
     warnings.push('Horary Boundary (Lilly): myAeon calculates natal or London-noon sky figures, NOT a horary figure erected for the exact time and place a question was asked. Never invent missing term/face degrees or unrecovered direction rates.');
+  }
+  if (frame === 'tajaka' || frame === 'comparative') {
+    warnings.push('Tajaka Horary & Sidereal Boundary (Prashna Tantra): Aspect angles and applying/separating speeds (Ithasala, Musaripha, Nakta, Yamaya) are zodiac-invariant, BUT sign rulerships, Navamsa, Mesha Sankranti, and Kalapinda require an explicitly declared sidereal ayanamsa. Horary rules apply ONLY to a question-moment chart, never a nativity or synthetic London-noon snapshot.');
+  }
+  if (frame === 'ptolemy') {
+    warnings.push('Ptolemy Edition Boundary: Keep Robbins (1940 Loeb) distinct from Ashmand’s (1822) Placidean footnotes and Centiloquy appendix; Placidus houses are NOT Ptolemaic whole-sign places, and 6° orb is tighter than whole-sign aspects.');
+  }
+  if (frame === 'albiruni') {
+    warnings.push('Al-Bīrūnī OCR & Time Boundary: Do NOT use degraded §§436–437 OCR orb numerals; disable horizon ḥayyiz, sālkhudāh angularity, and ikhtiyār angles on London-noon snapshots; declare any sidereal ayanamsa before referencing Hindu branches.');
+  }
+  if (frame === 'bonatti') {
+    warnings.push('Bonatti/Dariot/Gadbury Boundary: Do NOT run horary radicality rejection on synthetic London-noon snapshots, and never invent uncomputed primary-direction arcs or OCR table digits.');
+  }
+  if (frame === 'carter') {
+    warnings.push('Carter & Sepharial Boundary: myAeon computes 5 major aspects within 6° orb (not 45°/135° minor aspects or parallel declination). Keep readings non-deterministic and non-diagnostic.');
   }
   if (frame === 'valens' || frame === 'comparative') {
     warnings.push('Hellenistic Boundary (Valens): myAeon Placidus houses are NOT Hellenistic whole-sign places, and myAeon does not compute rising-time tables or Lots (Fortune/Daimon).');
@@ -499,7 +554,7 @@ export const MCP_RESOURCES = [
   {
     uri: 'myaeon://grounding/comparative-traditions',
     name: 'myAeon Comparative Astrological Traditions & Stop Lines',
-    description: 'Catalog of the 7 classical and alternative astrological frameworks (Valens, 1856 Cavalry Officer, Heindel, Vedra, Alan Leo Vol. I, Parashara/Santhanam, William Lilly), API boundary rules, and unified stop lines.',
+    description: 'Catalog of the classical and modern astrological frameworks (Valens, 1856, Heindel, Vedra, Alan Leo Vol. I, Parashara/Santhanam, Lilly, Ptolemy, Al-Bīrūnī, Bonatti/Dariot/Gadbury, Prashna Tantra/Tajaka, Carter & Sepharial), API boundary rules, and unified stop lines.',
     mimeType: 'text/markdown',
     text: `# myAeon Comparative Astrological Traditions (Text-Only — Never Offer PDFs)\n\n## Comparative Meta-Voice & Boundaries\n${JSON.stringify(COMPARATIVE_THEORY_GUIDANCE, null, 2)}\n\n## Supported Tradition Frames\n${JSON.stringify(COMPARATIVE_TRADITIONS, null, 2)}\n`,
   },

@@ -70,7 +70,7 @@ test('health, methodology, and public/private sky behave accurately with 10 bodi
   assert.equal(methodology.outputPolicy.audioOptInTool, true);
   assert.equal(methodology.outputPolicy.inlineUiWidgets, true);
   assert.ok(methodology.hardGuardrails.some((line) => /PDF/i.test(line)));
-  for (const frame of ['valens', '1856', 'heindel', 'vedra', 'leo', 'parashara', 'lilly', 'comparative']) {
+  for (const frame of ['valens', '1856', 'heindel', 'vedra', 'leo', 'parashara', 'lilly', 'ptolemy', 'albiruni', 'bonatti', 'tajaka', 'carter', 'comparative']) {
     assert.ok(methodology.comparativeTraditions[frame], `methodology.comparativeTraditions missing ${frame}`);
   }
 
@@ -202,6 +202,26 @@ test('stateless chart and reading-brief honor time confidence, cusp ambiguity, a
   assert.equal(vedraTheory.frame, 'vedra');
   assert.equal(vedraTheory.pdfOffered, false);
   assert.ok(vedraTheory.instructions.apiCalculationBoundaryWarnings.some((line) => /geocentric/i.test(line) && /heliocentric/i.test(line)));
+
+  const tajakaTheory = await (await fetch(`${baseUrl}/agent/v1/reading-brief`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ kind: 'theory', frame: 'tajaka', date: '2026-10-09' }),
+  })).json();
+  assert.equal(tajakaTheory.kind, 'theory');
+  assert.equal(tajakaTheory.frame, 'tajaka');
+  assert.equal(tajakaTheory.pdfOffered, false);
+  assert.ok(tajakaTheory.instructions.apiCalculationBoundaryWarnings.some((line) => /ayanamsa/i.test(line) && /horary/i.test(line)));
+
+  const carterTheory = await (await fetch(`${baseUrl}/agent/v1/reading-brief`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ kind: 'theory', frame: 'carter', date: '2026-10-09' }),
+  })).json();
+  assert.equal(carterTheory.kind, 'theory');
+  assert.equal(carterTheory.frame, 'carter');
+  assert.equal(carterTheory.pdfOffered, false);
+  assert.ok(carterTheory.instructions.apiCalculationBoundaryWarnings.some((line) => /6° orb/i.test(line)));
 });
 
 test('handoff enforces usableGuidance, omits PII from URL, and stays single-use', async (t) => {

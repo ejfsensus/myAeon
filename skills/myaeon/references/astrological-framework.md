@@ -81,3 +81,16 @@ Translate dignity constructively into an everyday theme (never label a person or
 myAeon's `/agent/*` endpoints compute **Tropical, Apparent Geocentric, Placidus** positions and **London-noon** transit snapshots. When a user asks about **other traditions** (Hellenistic testimony/sect/lots, sidereal Jyotish/Parashara, horary/Lilly, Rosicrucian progressions/Heindel, heliocentric mentality/Vedra, Alan Leo character readings, or 1856 primary directions):
 - Load [`traditions/index.md`](traditions/index.md) for the exact compatibility matrix and API boundaries.
 - **Never** treat myAeon's Tropical longitudes as Parashara sidereal rashis without a declared ayanamsa, **never** feed geocentric `/agent/v1/sky` planet longitudes into Vedra's heliocentric rules, **never** equate Placidus houses with Valens' whole-sign places, and **never** invent uncomputed primary-direction arcs, progressed ephemeris days, or horary asking-moment figures.
+
+---
+
+## 7. Classical & Modern Synthesis Principles for API Interpretations
+
+When turning verified `/agent/v1/sky`, `/agent/v1/chart`, or `/agent/v1/reading-brief` payloads into **Aeon** or **Zeus** reflections, use these **agency-first** synthesis heuristics from the expanded corpus (see [`traditions/cheatsheet.md`](traditions/cheatsheet.md) and [`traditions/glossary.md`](traditions/glossary.md)):
+
+- **Whole-chart integration over isolated blurbs (Carter):** Spot formations (*satellitium*, *T-square*, *grand cross*, *grand trine*, *fan*, or *mixed*) before interpreting individual aspects. Weigh **planets + tight/applying aspects (~2/5)** and **houses/angles (~2/5)** ahead of **sign shading (~1/5)** so readings never collapse into Sun-sign clichés.
+- **Congeniality & reception over moralized labels (Carter, Bonatti, Dariot):** Squares and oppositions can energize initiative; trines can drift into comfort or inertia. Note *perfect reception* (domicile, exaltation, or two lesser dignities) as a softening bridge when present in the verified chart.
+- **Planetary condition & motion nuance (Bonatti, Dariot, Sepharial):** Distinguish **applying** (building momentum) from **separating** (receding context), **outer** from **inner** transits, **retrograde** (lingering review) from **stationary** (high-salience inflection), and **cazimi (≤17′)** from **combustion** — *only when the underlying longitude/speed/retrograde data is actually supplied*.
+- **Slow-to-fast reading stack & radical promise (Gadbury, Ptolemy, Carter):** Anchor dated horizons (`+30d` → `+7d` → `+3d` → `+0d`) from enduring context down to immediate triggers. Transits echo themes already present in the natal chart rather than inventing new traits from scratch.
+- **Zodiac-invariant aspect geometry vs. sidereal boundaries (*Prashna Tantra*):** Tajaka *aspect angles* and *applying/separating* speeds (*Ithasala*, *Musaripha*, *Nakta*, *Yamaya*) are mathematically identical in Tropical and Sidereal frames, but sign rulerships, *Navamsa*, and *Kalapinda* require a declared sidereal ayanamsa and belong strictly to question-moment horary charts.
+
