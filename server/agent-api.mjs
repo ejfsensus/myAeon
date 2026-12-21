@@ -28,6 +28,12 @@ import {
 } from './agent-grounding.mjs';
 import { buildSkySnapshotSvg } from './sky-svg.mjs';
 import {
+  pngRendererAvailable,
+  PngRenderError,
+  renderSvgToPng,
+  resolvePngWidth,
+} from './svg-png.mjs';
+import {
   audioServiceConfigured,
   cleanSpeechText,
   getReadingAudioConfig,
@@ -275,7 +281,7 @@ const BIRTH_PROFILE_JSON_SCHEMA = {
 const MCP_TOOLS = [
   {
     name: 'get_sky',
-    description: 'Get locally computed Tropical geocentric planetary positions (Sun–Pluto, retrograde status, signs, elements, modalities, traditional dignities, archetypes), <=6° major aspects, lunar phase bucket, Earth grounding note, and a non-PII SVG snapshot URL. Renders an interactive inline sky wheel when the host supports MCP Apps.',
+    description: 'Get locally computed Tropical geocentric planetary positions (Sun–Pluto, retrograde status, signs, elements, modalities, traditional dignities, archetypes), <=6° major aspects, lunar phase bucket, Earth grounding note, and non-PII SVG/PNG snapshot URLs. Renders an interactive inline sky wheel when the host supports MCP Apps. Set includePng=true only when a raster PNG image block is explicitly needed.',
     annotations: {
       title: 'Get Sky Snapshot',
       readOnlyHint: true,
@@ -293,6 +299,9 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'Optional YYYY-MM-DD (1900-2100), evaluated at noon Europe/London.' },
         at: { type: 'string', description: 'Optional ISO-8601 timestamp (cannot be combined with date).' },
         planet: { type: 'string', enum: ALL_PLANET_IDS, description: 'Optional planet focus id.' },
+        includePng: { type: 'boolean', description: 'Optional: also return the sky wheel as an inline PNG image content block (default false).' },
+        theme: { type: 'string', enum: ['dark', 'light'], description: 'Optional PNG theme when includePng is true (default dark).' },
+        pngWidth: { type: 'integer', minimum: 250, maximum: 2000, description: 'Optional PNG width in pixels when includePng is true (default 1000).' },
       },
       additionalProperties: false,
     },
@@ -705,14 +714,18 @@ export function createAgentApi(options = {}) {
     res.end(JSON.stringify(data));
   }
 
-  function buildSnapshotSvgUrl({ date, at, planet, theme } = {}) {
+  function buildSnapshotUrl(extension, { date, at, planet, theme } = {}) {
     const qs = new URLSearchParams();
     if (date) qs.set('date', date);
     if (at) qs.set('at', at);
     if (planet) qs.set('planet', planet);
     if (theme === 'light' || theme === 'dark') qs.set('theme', theme);
     const query = qs.toString();
-    return `${apiOrigin}/agent/v1/sky/snapshot.svg${query ? `?${query}` : ''}`;
+    return `${apiOrigin}/agent/v1/sky/snapshot.${extension}${query ? `?${query}` : ''}`;
+  }
+
+  function buildSnapshotSvgUrl(params = {}) {
+    return buildSnapshotUrl('svg', params);
   }
 
   // Shared domain handlers (used by both REST /agent/v1/* and MCP /agent/mcp)
@@ -726,17 +739,20 @@ export function createAgentApi(options = {}) {
       focusPlanetId = id;
       focusedPlanet = id === 'earth' ? sky.earthGrounding : sky.planets.find(p => p.id === id) || null;
     }
-    const snapshotSvgUrl = buildSnapshotSvgUrl({
+    const snapshotParams = {
       date: params.date ? resolved.date : undefined,
       at: params.at ? resolved.instant.toISOString() : undefined,
       planet: focusPlanetId && focusPlanetId !== 'earth' ? focusPlanetId : undefined,
-    });
+    };
+    const snapshotSvgUrl = buildSnapshotSvgUrl(snapshotParams);
+    const pngAvailable = await pngRendererAvailable();
     return {
       ...sky,
       date: resolved.date,
       timeBasis: resolved.basis,
       ...(focusedPlanet ? { focusedPlanet } : {}),
       snapshotSvgUrl,
+      ...(pngAvailable ? { snapshotPngUrl: buildSnapshotUrl('png', snapshotParams) } : {}),
       webLinks: buildDeepLinks({
         date: resolved.date,
         planet: focusPlanetId && VISUAL_PLANET_IDS.includes(focusPlanetId)
@@ -1059,9 +1075,26 @@ export function createAgentApi(options = {}) {
       res.once('close', abort);
       try {
         let result;
+        let pngImage = null;
         if (toolName === 'get_sky') {
           enforceRateLimit(req, 'standard', clientId);
           result = await handleGetSky(args);
+          // Opt-in only: embed a rasterised PNG wheel for hosts that cannot display SVG or inline widgets.
+          if (args?.includePng === true || args?.includePng === 'true') {
+            const { svg, cacheable } = await handleSkySnapshotSvg({
+              date: args.date,
+              at: args.at,
+              planet: args.planet,
+              theme: args.theme,
+            });
+            try {
+              const png = await renderSvgToPng(svg, { width: resolvePngWidth({ width: args.pngWidth }), cache: cacheable });
+              pngImage = { type: 'image', data: png.buffer.toString('base64'), mimeType: 'image/png' };
+            } catch (error) {
+              if (error instanceof PngRenderError) throw new ApiError(error.message, error.status);
+              throw error;
+            }
+          }
         } else if (toolName === 'search_locations') {
           enforceRateLimit(req, 'standard', clientId);
           result = await handleSearchLocations(args?.query);
@@ -1082,7 +1115,10 @@ export function createAgentApi(options = {}) {
           return;
         }
         reply({
-          content: [{ type: 'text', text: JSON.stringify(result) }],
+          content: [
+            { type: 'text', text: JSON.stringify(result) },
+            ...(pngImage ? [pngImage] : []),
+          ],
           structuredContent: result,
         });
       } catch (error) {
@@ -1258,6 +1294,8 @@ export function createAgentApi(options = {}) {
           inlineUiResources: uiResources.length,
           mcpEndpoint: '/agent/mcp',
           skySnapshotEndpoint: '/agent/v1/sky/snapshot.svg',
+          skySnapshotPngEndpoint: '/agent/v1/sky/snapshot.png',
+          pngSnapshotsEnabled: await pngRendererAvailable(),
           audioEndpoint: '/agent/v1/audio',
           publicSky: publicSkyEnabled(),
           pdfOffered: false,
@@ -1273,6 +1311,50 @@ export function createAgentApi(options = {}) {
         if (req.method !== 'GET') throw new ApiError('Method not allowed.', 405, { Allow: 'GET, OPTIONS' });
         enforceRateLimit(req, 'standard');
         sendJson(req, res, 200, METHODOLOGY_DOC, { 'Cache-Control': 'public, max-age=300' });
+        return true;
+      }
+
+      if (pathname === '/agent/v1/sky/snapshot.png') {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          throw new ApiError('Method not allowed.', 405, { Allow: 'GET, HEAD, OPTIONS' });
+        }
+        let clientId = null;
+        if (!publicSkyEnabled()) clientId = await authenticate(req);
+        enforceRateLimit(req, 'standard', clientId);
+        let width;
+        try {
+          width = resolvePngWidth({
+            width: searchParams.get('width') ?? undefined,
+            scale: searchParams.get('scale') ?? undefined,
+          });
+        } catch (error) {
+          if (error instanceof PngRenderError) throw new ApiError(error.message, error.status);
+          throw error;
+        }
+        const { svg, cacheable } = await handleSkySnapshotSvg({
+          date: searchParams.get('date') || undefined,
+          at: searchParams.get('at') || undefined,
+          planet: searchParams.get('planet') || undefined,
+          theme: searchParams.get('theme') || 'dark',
+        });
+        let png;
+        try {
+          png = await renderSvgToPng(svg, { width, cache: cacheable });
+        } catch (error) {
+          if (error instanceof PngRenderError) {
+            throw new ApiError(error.message, error.status, error.status === 503 ? { 'Retry-After': '5' } : {});
+          }
+          throw error;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'image/png',
+          'Content-Length': String(png.buffer.length),
+          'Cache-Control': cacheable ? 'public, max-age=300' : 'no-store',
+          'Content-Security-Policy': "default-src 'none'",
+          'X-Content-Type-Options': 'nosniff',
+          ...corsHeaders(req),
+        });
+        res.end(req.method === 'HEAD' ? undefined : png.buffer);
         return true;
       }
 
