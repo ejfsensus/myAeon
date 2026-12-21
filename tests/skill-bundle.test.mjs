@@ -32,28 +32,30 @@ test('myaeon skill bundle includes valid SKILL.md, grounded references, 7 tradit
   assert.ok(existsSync(skillPath));
   const skill = readFileSync(skillPath, 'utf8');
 
-  assert.equal(GROUNDING_VERSION, '2');
+  assert.equal(GROUNDING_VERSION, '3');
   assert.match(skill, /^---\nname:\s*myaeon\ndescription:\s*.+\n---/s);
-  assert.ok(skill.includes(`Grounding Version:** \`${GROUNDING_VERSION}\``));
-  assert.match(skill, /Text-only/i);
-  assert.match(skill, /Never call DeepSeek/i);
-  assert.match(skill, /never offer or promise PDF/i);
-  assert.match(skill, /recurring routine|daily routine/i);
+  assert.match(skill, /Write text directly in chat/i);
+  assert.match(skill, /Never call DeepSeek.*offer PDFs/i);
+  assert.match(skill, /synthesize_reading_audio/i);
+  assert.match(skill, /recurring readings|optional routine/i);
   assert.match(skill, /Zeus/);
   assert.match(skill, /Aeon/);
 
-  const refs = [
+  const skillRefs = [
     'references/astrological-framework.md',
     'references/voice-and-guardrails.md',
     'references/reading-formats.md',
     'references/api-and-handoff.md',
     'references/traditions/index.md',
-    'scripts/myaeon-cli.mjs',
   ];
-  for (const rel of refs) {
+  for (const rel of skillRefs) {
     assert.ok(skill.includes(rel), `SKILL.md must reference ${rel}`);
     assert.ok(existsSync(path.join(skillDir, rel)), `Missing ${rel}`);
   }
+  const apiGuide = readFileSync(path.join(skillDir, 'references/api-and-handoff.md'), 'utf8');
+  assert.ok(apiGuide.includes(`version ${GROUNDING_VERSION}`), `api-and-handoff.md must note version ${GROUNDING_VERSION}`);
+  assert.ok(apiGuide.includes('scripts/myaeon-cli.mjs'), 'api-and-handoff.md must reference scripts/myaeon-cli.mjs');
+  assert.ok(existsSync(path.join(skillDir, 'scripts/myaeon-cli.mjs')), 'Missing scripts/myaeon-cli.mjs');
 
   const traditionFiles = [
     'index.md',

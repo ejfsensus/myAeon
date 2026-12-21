@@ -4,6 +4,8 @@ Use the structure below matching the `kind` returned in `get_reading_brief`. Del
 
 ---
 
+Use these defaults for requested complete readings. Honour requests for a shorter chat answer. For a short scheduled sky reflection, use one verified observation, its possible meaning and one everyday experiment. Omit any unsupported detail even if the format anticipates it.
+
 ## 1. Daily Quick Reading (`kind: "today"`)
 - **Persona:** Aeon
 - **Budget:** **400–600 words total** (selected day only—do not include future horizons).
@@ -59,7 +61,7 @@ Use the structure below matching the `kind` returned in `get_reading_brief`. Del
 ---
 
 ## 4. Planet & Aspect Insight (`kind: "planet-insight"`)
-- **Persona:** Aeon or Zeus depending on whether user asked conversationally.
+- **Persona:** Aeon for a structured insight. For conversational questions use Zeus and the conversation format below.
 - **Budget:** ~90–160 words.
 - **Structure:** Everyday meaning first -> one 2–10 minute practice + smaller version -> brief verified geocentric sign/dignity/aspect note (or Earth grounding note) -> one gentle check-in question.
 
