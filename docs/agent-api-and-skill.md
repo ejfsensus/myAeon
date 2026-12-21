@@ -48,13 +48,16 @@ On the `acuity-auth` service, append `https://myaeon.acuity.institute/agent/mcp`
 
 ## REST API (`/agent/v1/*`)
 
-- `GET /agent/v1/health` *(public)* — Readiness, `groundingVersion` (`"2"`), `chartEngineEnabled`, `mcpEndpoint: "/agent/mcp"`, `pdfOffered: false`, `deepseekUsed: false`.
-- `GET /agent/v1/methodology` *(public)* — Canonical myAeon astrological conventions, personas (`aeon`, `zeus`), hard guardrails, text-only reading contracts, and the 7-tradition `comparativeTraditions` catalog + `comparativeGuidance`.
-- `GET /agent/v1/sky` *(public when `MYAEON_AGENT_PUBLIC_SKY !== "false"`)* — Optional `?date=YYYY-MM-DD` (evaluated at 12:00 `Europe/London`) or `?at=ISO-8601`, plus optional `?planet=<id>`. Returns Sun–Pluto geocentric positions, retrograde flags, elements, modalities, traditional dignities, `<= 6°` aspects, lunar phase + symbolic reflection bucket, Earth grounding note, and non-PII `webLinks`.
+- `GET /agent/v1/health` *(public)* — Readiness, `groundingVersion` (`"3"`), `chartEngineEnabled`, `audioEnabled`, `inlineUiResources`, `mcpEndpoint: "/agent/mcp"`, `skySnapshotEndpoint: "/agent/v1/sky/snapshot.svg"`, `audioEndpoint: "/agent/v1/audio"`, `pdfOffered: false`, `deepseekUsed: false`.
+- `GET /agent/v1/methodology` *(public)* — Canonical myAeon astrological conventions, personas (`aeon`, `zeus`), hard guardrails, reading contracts, `outputPolicy` (text-first, opt-in audio, inline UI widgets), and the 7-tradition `comparativeTraditions` catalog + `comparativeGuidance`.
+- `GET /agent/v1/sky` *(public when `MYAEON_AGENT_PUBLIC_SKY !== "false"`)* — Optional `?date=YYYY-MM-DD` (evaluated at 12:00 `Europe/London`) or `?at=ISO-8601`, plus optional `?planet=<id>`. Returns Sun–Pluto geocentric positions, retrograde flags, elements, modalities, traditional dignities, `<= 6°` aspects, lunar phase + symbolic reflection bucket, Earth grounding note, `snapshotSvgUrl`, and non-PII `webLinks`.
+- `GET /agent/v1/sky/snapshot.svg` *(public when `MYAEON_AGENT_PUBLIC_SKY !== "false"`)* — Self-contained `image/svg+xml` planetary wheel snapshot (`?date=YYYY-MM-DD`, `?at=ISO-8601`, `?planet=<id>`, `?theme=dark|light`) with strict CSP (`default-src 'none'; style-src 'unsafe-inline'`).
 - `GET /agent/v1/locations?q=...` *(Bearer required)* — Resolves birthplace query to `{ city, nation, latitude, longitude, timezone }` via shared `server/locations.mjs`.
-- `POST /agent/v1/chart` *(Bearer required)* — Stateless Kerykeion natal + transit snapshot calculation (`includeSvg: false` by default). Requires `birthProfile` with `confirmed: true` and `providerConsent: true`.
+- `POST /agent/v1/chart` *(Bearer required)* — Stateless Kerykeion natal + transit snapshot calculation (`includeSvg: false` by default). Requires `birthProfile` with `confirmed: true` and `providerConsent: true`. Adds `wheelOmittedReason` if `includeSvg: true` on estimated/unknown birth times.
 - `POST /agent/v1/reading-brief` *(Bearer required)* — Assembles validated astronomical facts, `sunFoundation`, `synthesis` ledger, `verifiedAspectStatements`, `verifiedNatalEvidence`, persona instructions, `apiCalculationBoundaryWarnings` (for comparative frames), and `webLinks` for `kind: "today" | "full" | "natal-profile" | "planet-insight" | "conversation" | "theory"` with optional `frame: "myaeon" | "comparative" | "valens" | "1856" | "heindel" | "vedra" | "leo" | "parashara" | "lilly"`.
-- `POST /agent/v1/handoff` *(Bearer required)* — Stores a single-use, 15-minute opaque handoff payload (`birthProfile`, calculated `context` with SVGs, and/or guardrail-checked agent-written `reading`) and returns `https://myaeon.acuity.institute/app?handoff=<64-hex-token>&view=...` with **zero PII in the URL**.
+- `POST /agent/v1/audio` *(Bearer required, opt-in only)* — Synthesizes Deepgram Aura 2 narration (with optional subtle ambience mix via FFmpeg, falling back cleanly to WAV when FFmpeg is absent), enforces `usableGuidance()`, per-member rate limit (`MYAEON_AGENT_AUDIO_RATE_MAX`, default `6/min`), and daily character quota (`MYAEON_AGENT_AUDIO_DAILY_CHARS`, default `40000/day`), returning an opaque 30-minute playable URL (`autoplay: false`).
+- `GET / HEAD /agent/v1/audio/<64-hex-token>.(m4a|wav)` *(opaque capability URL)* — Streams stored narration with `Accept-Ranges: bytes`, HTTP `206 Partial Content` seeking, and `416` on invalid ranges so native `<audio>` players work without custom headers.
+- `POST /agent/v1/handoff` *(Bearer required)* — Stores a single-use, 15-minute opaque handoff payload (`birthProfile`, calculated `context` with SVGs for `chart`/`reading` views, and/or guardrail-checked agent-written `reading`) and returns `https://myaeon.acuity.institute/app?handoff=<64-hex-token>&view=...` with **zero PII in the URL**. When claiming a reading handoff while `DEEPGRAM_API_KEY` is configured, `POST /api/handoff/claim` automatically signs `audioScript` + `audioAuthorization` for browser playback.
 
 ---
 
@@ -62,8 +65,9 @@ On the `acuity-auth` service, append `https://myaeon.acuity.institute/agent/mcp`
 
 Send JSON-RPC 2.0 `POST /agent/mcp` requests with `Authorization: Bearer <key>` (`GET` returns `405`, `DELETE` returns `204`):
 
-- **Tools:** `get_sky`, `search_locations`, `calculate_chart`, `get_reading_brief`, `create_web_handoff`
-- **Resources:** `myaeon://grounding/supportive-guidance`, `myaeon://grounding/astrological-framework`, `myaeon://grounding/persona-zeus`, `myaeon://grounding/reading-contracts`, `myaeon://grounding/comparative-traditions`
+- **Tools:** `get_sky` (linked to `ui://myaeon/sky-snapshot.html`), `search_locations`, `calculate_chart` (linked to `ui://myaeon/chart-wheel.html`), `get_reading_brief`, `create_web_handoff`, `synthesize_reading_audio` (opt-in only, linked to `ui://myaeon/audio-player.html`)
+- **Grounding Resources:** `myaeon://grounding/supportive-guidance`, `myaeon://grounding/astrological-framework`, `myaeon://grounding/persona-zeus`, `myaeon://grounding/reading-contracts`, `myaeon://grounding/comparative-traditions`
+- **Inline UI Resources (`text/html;profile=mcp-app`):** `ui://myaeon/sky-snapshot.html`, `ui://myaeon/chart-wheel.html`, `ui://myaeon/audio-player.html` (zero external network/CDN deps, CSP-safe, MCP Apps + OpenAI Apps SDK compatible)
 - **Prompts:** `myaeon_daily_reading`, `myaeon_birth_chart_insight`, `myaeon_zeus_reflection`, `myaeon_comparative_theory`
 
 ---

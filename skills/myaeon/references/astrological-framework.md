@@ -67,7 +67,7 @@ Translate dignity constructively into an everyday theme (never label a person or
 ---
 
 ## 5. Birth-Time Confidence, Cusp Boundaries & Snapshots
-- **Known time (`known`):** Full natal placements, Placidus houses, angles (`Ascendant`, `Medium_Coeli` / Midheaven, `Descendant`, `Imum_Coeli` / IC), and natal/transit aspects. Always display `confirmedBirth.recordedLocalTime` with `confirmedBirth.timezone`—never confuse a `Z` UTC calculation instant with the local birth clock.
+- **Known time (`known`):** Full natal placements, Placidus houses, angles (`Ascendant`, `Medium_Coeli` / Midheaven, `Descendant`, `Imum_Coeli` / IC), and natal/transit aspects. When checking the birth time privately, pair `confirmedBirth.recordedLocalTime` with `confirmedBirth.timezone`. Keep the local birth clock distinct from a `Z` UTC calculation instant. Omit birth details from recurring outputs.
 - **Estimated time (`estimated`):** Placements and planetary aspects are **approximate**; **houses, angles, and SVG wheels are omitted**. Disclose approximation once.
 - **Unknown time / date-only (`unknown` / `birthDate`):** **No natal Moon, houses, Ascendant, or natal aspects.** Use `sunFoundation` (`basis: "birth-day-range"`). If `sunFoundation.signs` contains two signs (e.g., `["Pisces", "Aries"]`), mention **both possibilities** without picking one.
 - **No birth details:** Use current/selected-date sky positions, sky-to-sky aspects, and lunar phase only.

@@ -64,9 +64,11 @@ test('health, methodology, and public/private sky behave accurately with 10 bodi
   assert.equal(health.mcpEndpoint, '/agent/mcp');
 
   const methodology = await (await fetch(`${baseUrl}/agent/v1/methodology`)).json();
-  assert.equal(methodology.groundingVersion, '2');
+  assert.equal(methodology.groundingVersion, '3');
   assert.equal(methodology.outputPolicy.pdfOffered, false);
   assert.equal(methodology.outputPolicy.agentGeneratedProse, true);
+  assert.equal(methodology.outputPolicy.audioOptInTool, true);
+  assert.equal(methodology.outputPolicy.inlineUiWidgets, true);
   assert.ok(methodology.hardGuardrails.some((line) => /PDF/i.test(line)));
   for (const frame of ['valens', '1856', 'heindel', 'vedra', 'leo', 'parashara', 'lilly', 'comparative']) {
     assert.ok(methodology.comparativeTraditions[frame], `methodology.comparativeTraditions missing ${frame}`);
@@ -292,11 +294,12 @@ test('native Streamable HTTP MCP /agent/mcp supports initialize, tools, resource
 
   const tools = await rpc('tools/list');
   assert.deepEqual(tools.body.result.tools.map((tool) => tool.name), [
-    'get_sky', 'search_locations', 'calculate_chart', 'get_reading_brief', 'create_web_handoff',
+    'get_sky', 'search_locations', 'calculate_chart', 'get_reading_brief', 'create_web_handoff', 'synthesize_reading_audio',
   ]);
 
   const skyCall = await rpc('tools/call', { name: 'get_sky', arguments: { date: '2026-10-09', planet: 'mars' } });
   assert.equal(skyCall.body.result.structuredContent.focusedPlanet.id, 'mars');
+  assert.match(skyCall.body.result.structuredContent.snapshotSvgUrl, /\/agent\/v1\/sky\/snapshot\.svg\?/);
 
   const locCall = await rpc('tools/call', { name: 'search_locations', arguments: { query: 'Bristol' } });
   assert.equal(locCall.body.result.structuredContent.locations[0].city, 'Bristol');
@@ -314,8 +317,11 @@ test('native Streamable HTTP MCP /agent/mcp supports initialize, tools, resource
   assert.equal(badCall.body.result.isError, true);
 
   const resources = await rpc('resources/list');
-  assert.equal(resources.body.result.resources.length, 5);
+  assert.equal(resources.body.result.resources.length, 8);
   assert.ok(resources.body.result.resources.some((resource) => resource.uri === 'myaeon://grounding/comparative-traditions'));
+  assert.ok(resources.body.result.resources.some((resource) => resource.uri === 'ui://myaeon/sky-snapshot.html' && resource.mimeType === 'text/html;profile=mcp-app'));
+  assert.ok(resources.body.result.resources.some((resource) => resource.uri === 'ui://myaeon/chart-wheel.html'));
+  assert.ok(resources.body.result.resources.some((resource) => resource.uri === 'ui://myaeon/audio-player.html'));
 
   const resourceRead = await rpc('resources/read', { uri: 'myaeon://grounding/persona-zeus' });
   assert.match(resourceRead.body.result.contents[0].text, /wise elder/i);

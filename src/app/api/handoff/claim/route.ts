@@ -6,6 +6,11 @@ import { ReadingGenerationError } from "@/lib/readingGeneration";
 import { claimHandoff } from "../../../../../server/handoff-store.mjs";
 import { astrology, contextMetadata } from "../../../../../server/astrology.mjs";
 import { requestIdentity } from "../../../../../server/astrology-quota.mjs";
+import {
+  authorizeReadingAudio,
+  buildSpokenScriptFromReading,
+} from "../../../../../server/reading-audio.mjs";
+import { issueHumanPass } from "../../../../../server/human-check.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +35,15 @@ export async function POST(req: Request) {
     let context = payload.context ?? null;
     let reading = payload.reading ? structuredClone(payload.reading) : undefined;
 
+    if (reading && !reading.audioScript) {
+      const script = buildSpokenScriptFromReading(reading);
+      const auth = script.length >= 80 ? authorizeReadingAudio(script) : undefined;
+      if (auth) {
+        reading.audioScript = script;
+        reading.audioAuthorization = auth;
+      }
+    }
+
     if (payload.birthProfile) {
       const user = requestIdentity(req);
       cookie = user.cookie;
@@ -45,7 +59,7 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json(
+    const reply = NextResponse.json(
       {
         view: payload.view,
         ...(payload.date ? { date: payload.date } : {}),
@@ -61,6 +75,10 @@ export async function POST(req: Request) {
       },
       { headers: privateHeaders(cookie) },
     );
+    if (reading?.audioAuthorization) {
+      reply.headers.append("Set-Cookie", issueHumanPass());
+    }
+    return reply;
   } catch (error) {
     const failure = requestFailure(error, "Could not open this myAeon link. Please request a fresh one.");
     return NextResponse.json({ error: failure.error }, { status: failure.status, headers: privateHeaders(cookie) });

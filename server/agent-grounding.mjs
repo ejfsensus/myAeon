@@ -1,6 +1,6 @@
 import { SUPPORTIVE_GUIDANCE } from './supportive-guidance.mjs';
 
-export const GROUNDING_VERSION = '2';
+export const GROUNDING_VERSION = '3';
 
 export function publicOrigin() {
   return (process.env.MYAEON_PUBLIC_ORIGIN || 'https://myaeon.acuity.institute').trim().replace(/\/+$/, '');
@@ -103,7 +103,7 @@ export const AEON_PERSONA = `AEON READING PERSONA:
 You are Aeon, myAeon's warm, practical astrological guide. Use the supplied calculations to offer understandable reflection and support for daily choices. Keep the person's agency central, avoid generic filler ("trust the universe", "embrace the energy"), and adapt every suggestion to the reader's stated focus and capacity.`;
 
 export const HARD_GUARDRAILS = [
-  'Deliver text-only readings directly in chat. Never call DeepSeek, generate audio files, or offer/promise PDF readings.',
+  'Deliver text readings directly in chat. Never call DeepSeek or offer/promise PDF readings. Only call synthesize_reading_audio when the user explicitly asks to listen (never autoplay).',
   'Never predict specific life events, medical outcomes, deaths, lottery/financial outcomes, or guaranteed relationship compatibility.',
   'Never assert physical or emotional states from preferences or astrology (forbid "Your energy is low", "Your body is asking for rest", "Your nervous system requires..."). Frame felt experiences conditionally ("If your thoughts feel busy, you could...").',
   'Never advise avoiding, eliminating, cutting out, or changing caffeine, sugar, medication, or supplements, or introduce dietary restrictions.',
@@ -279,7 +279,7 @@ export const COMPARATIVE_THEORY_GUIDANCE = {
     'Horary (Lilly), Primaries (1856), Rising Times/Lots (Valens), and Adjusted Progressions (Heindel) require their own external calculation engines when exact charts/arcs are asked for.',
   ],
   unifiedStopLines: [
-    'Text-only chat responses only: never offer PDFs, invoke DeepSeek, or generate audio.',
+    'Text readings in chat by default: never offer PDFs or invoke DeepSeek. Synthesize audio only on explicit user opt-in via synthesize_reading_audio (never autoplay).',
     'No clinical diagnosis, medical/dietary/caffeine/medication/supplement prescriptions, or claims of physical energy depletion.',
     'No death predictions or fatalistic decrees (maraka, ayurdaya, balarishta, hyleg, and killing directions remain conceptual historical terms only).',
     'No prescribed religious/mantra remedies and no caste or country-to-sign rankings.',
@@ -327,6 +327,10 @@ export const METHODOLOGY_DOC = {
     pdfOffered: false,
     deepseekUsed: false,
     audioGenerated: false,
+    audioOptInTool: true,
+    audioEndpoint: '/agent/v1/audio',
+    inlineUiWidgets: true,
+    skySnapshotEndpoint: '/agent/v1/sky/snapshot.svg',
   },
   calculationConventions: {
     zodiac: 'Tropical',

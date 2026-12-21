@@ -26,10 +26,24 @@ import {
   natalEvidence,
   publicOrigin,
 } from './agent-grounding.mjs';
+import { buildSkySnapshotSvg } from './sky-svg.mjs';
+import {
+  audioServiceConfigured,
+  cleanSpeechText,
+  getReadingAudioConfig,
+  MAX_AUDIO_SCRIPT_CHARS,
+  ReadingAudioError,
+  synthesizeAgentAudio,
+} from './reading-audio.mjs';
+import { defaultAudioStore, parseByteRange } from './audio-store.mjs';
+import { getMcpUiResources, UI_URIS } from './mcp-apps.mjs';
 
 const BODY_LIMIT_BYTES = 32_768;
+const AUDIO_BODY_LIMIT_BYTES = 150_000;
 const MAX_LIMIT_BUCKETS = 2000;
-const MCP_SUPPORTED_VERSIONS = ['2025-03-26', '2024-11-05'];
+const DEFAULT_AUDIO_DAILY_CHARS = 40_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MCP_SUPPORTED_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
 const SIGNS = [
   { id: 'aries', name: 'Aries', symbol: '♈' },
@@ -126,6 +140,13 @@ const handoffInputSchema = z.object({
   reading: handoffReadingSchema.optional(),
 }).strict();
 
+const audioInputSchema = z.object({
+  text: z.string().trim().min(20).max(MAX_AUDIO_SCRIPT_CHARS),
+  title: z.string().trim().max(120).optional().default('myAeon Spoken Reading'),
+  ambience: z.boolean().optional().default(true),
+  includeTranscript: z.boolean().optional().default(true),
+}).strict();
+
 class ApiError extends Error {
   constructor(message, status = 400, headers = {}) {
     super(message);
@@ -213,7 +234,7 @@ async function readJsonBody(req, maxBytes = BODY_LIMIT_BYTES) {
 
 function normalizeError(error) {
   if (error instanceof ApiError) return { status: error.status, message: error.message, headers: error.headers };
-  if (error instanceof AstrologyError || error instanceof LocationLookupError) {
+  if (error instanceof AstrologyError || error instanceof LocationLookupError || error instanceof ReadingAudioError) {
     return { status: error.status || 400, message: error.message, headers: {} };
   }
   if (error?.name === 'ZodError') {
@@ -254,7 +275,18 @@ const BIRTH_PROFILE_JSON_SCHEMA = {
 const MCP_TOOLS = [
   {
     name: 'get_sky',
-    description: 'Get locally computed Tropical geocentric planetary positions (Sun–Pluto, retrograde status, signs, elements, modalities, traditional dignities, archetypes), <=6° major aspects, lunar phase bucket, and Earth grounding note.',
+    description: 'Get locally computed Tropical geocentric planetary positions (Sun–Pluto, retrograde status, signs, elements, modalities, traditional dignities, archetypes), <=6° major aspects, lunar phase bucket, Earth grounding note, and a non-PII SVG snapshot URL. Renders an interactive inline sky wheel when the host supports MCP Apps.',
+    annotations: {
+      title: 'Get Sky Snapshot',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    _meta: {
+      ui: { resourceUri: UI_URIS.skySnapshot },
+      'openai/outputTemplate': UI_URIS.skySnapshot,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -268,6 +300,13 @@ const MCP_TOOLS = [
   {
     name: 'search_locations',
     description: 'Search birthplaces to obtain verified city, 2-letter nation code, latitude, longitude, and IANA timezone before calling calculate_chart or get_reading_brief.',
+    annotations: {
+      title: 'Search Birthplaces',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -279,7 +318,18 @@ const MCP_TOOLS = [
   },
   {
     name: 'calculate_chart',
-    description: 'Calculate a stateless Tropical/Apparent Geocentric/Placidus natal chart and dated transit snapshots (+0/+3/+7/+30 days) using offline Kerykeion. Requires explicit user consent (confirmed=true, providerConsent=true).',
+    description: 'Calculate a stateless Tropical/Apparent Geocentric/Placidus natal chart and dated transit snapshots (+0/+3/+7/+30 days) using offline Kerykeion. Requires explicit user consent (confirmed=true, providerConsent=true). Renders an interactive inline chart wheel for known birth times when the host supports MCP Apps.',
+    annotations: {
+      title: 'Calculate Natal & Transit Chart',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    _meta: {
+      ui: { resourceUri: UI_URIS.chartWheel },
+      'openai/outputTemplate': UI_URIS.chartWheel,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -294,7 +344,14 @@ const MCP_TOOLS = [
   },
   {
     name: 'get_reading_brief',
-    description: 'Assemble validated astronomical calculations, synthesis ledger, verified aspect/natal evidence whitelists, persona voice (Aeon, Zeus, or Comparative Meta-Guide), reading format contract, API calculation boundary warnings, and non-PII web links so the calling AI agent writes a text-only reading directly in chat (never DeepSeek, never PDF).',
+    description: 'Assemble validated astronomical calculations, synthesis ledger, verified aspect/natal evidence whitelists, persona voice (Aeon, Zeus, or Comparative Meta-Guide), reading format contract, API calculation boundary warnings, and non-PII web links so the calling AI agent writes a text reading directly in chat (never DeepSeek, never PDF).',
+    annotations: {
+      title: 'Get Reading Brief',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -321,6 +378,13 @@ const MCP_TOOLS = [
   {
     name: 'create_web_handoff',
     description: 'Create a single-use, 15-minute opaque handoff URL (/app?handoff=<token>&view=...) so the user can open their visual chart wheel, 3D solar viewer, Zeus voice orb, or agent-written reading in the myAeon web app without putting birth details in the URL.',
+    annotations: {
+      title: 'Create Web Handoff Link',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -381,6 +445,32 @@ const MCP_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'synthesize_reading_audio',
+    description: 'Opt-in only: synthesize calm spoken narration (Deepgram Aura + optional subtle ambience mix) for a reading or insight written for the user, returning a temporary playable HTTPS URL and inline audio player widget. NEVER call unless the user explicitly asks to listen, and never autoplay. Enforces myAeon supportive guidance guardrails and per-member daily character quotas.',
+    annotations: {
+      title: 'Synthesize Reading Audio (Opt-In)',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    _meta: {
+      ui: { resourceUri: UI_URIS.audioPlayer },
+      'openai/outputTemplate': UI_URIS.audioPlayer,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', minLength: 20, maxLength: MAX_AUDIO_SCRIPT_CHARS, description: 'Clean spoken reading or insight prose to narrate (20–20,000 chars).' },
+        title: { type: 'string', maxLength: 120, description: 'Short display title for the inline player (e.g. "Today’s Reading").' },
+        ambience: { type: 'boolean', description: 'Mix subtle ambient bed when FFmpeg is available (default true; false for quick voice-only clips).' },
+        includeTranscript: { type: 'boolean', description: 'Include cleaned transcript in player metadata (default true).' },
+      },
+      required: ['text'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const MCP_PROMPTS = [
@@ -424,13 +514,25 @@ const MCP_PROMPTS = [
 export function createAgentApi(options = {}) {
   const service = options.astrology || astrology;
   const search = options.searchLocations || searchLocations;
+  const audioStore = options.audioStore || defaultAudioStore;
+  const audioSynth = options.synthesizeAudio || synthesizeAgentAudio;
+  const wallNow = options.wallClockMs || (() => Date.now());
   const rateCfg = {
     windowMs: options.rateLimit?.windowMs ?? 60_000,
     standardMax: options.rateLimit?.standardMax ?? 60,
     computeMax: options.rateLimit?.computeMax ?? 20,
+    audioMax: options.audioRateLimit?.max ?? options.rateLimit?.audioMax ?? Number(process.env.MYAEON_AGENT_AUDIO_RATE_MAX || 6),
+    audioWindowMs: options.audioRateLimit?.windowMs ?? options.rateLimit?.windowMs ?? 60_000,
   };
+  const audioDailyCharLimit = Math.max(
+    500,
+    Number(options.audioDailyCharLimit ?? process.env.MYAEON_AGENT_AUDIO_DAILY_CHARS ?? DEFAULT_AUDIO_DAILY_CHARS) || DEFAULT_AUDIO_DAILY_CHARS,
+  );
   const rateBuckets = new Map();
+  const audioQuotaBuckets = new Map();
   const authSettings = readAuthSettings(options, process.env, publicOrigin());
+  const apiOrigin = authSettings.publicOrigin;
+  const uiResources = getMcpUiResources(apiOrigin);
   const validator = authSettings.authValidateUrl
     ? createAcuityValidator({
       url: authSettings.authValidateUrl,
@@ -454,6 +556,11 @@ export function createAgentApi(options = {}) {
     return Boolean(authSettings.authValidateUrl && authSettings.authValidateAuth);
   }
 
+  function audioEnabled() {
+    if (options.synthesizeAudio) return true;
+    return audioServiceConfigured();
+  }
+
   function publicSkyEnabled() {
     if (options.publicSky !== undefined) return Boolean(options.publicSky);
     return process.env.MYAEON_AGENT_PUBLIC_SKY !== 'false';
@@ -464,19 +571,20 @@ export function createAgentApi(options = {}) {
     const allowed = (Array.isArray(raw) ? raw : String(raw).split(',')).map(s => s.trim()).filter(Boolean);
     if (!allowed.length) return {};
     const origin = req.headers.origin;
+    const allowHeaders = 'Authorization, x-api-key, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID';
     if (allowed.includes('*')) {
       return {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, x-api-key, Content-Type, Accept, Mcp-Session-Id, Last-Event-ID',
+        'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': allowHeaders,
       };
     }
     if (origin && allowed.includes(origin)) {
       return {
         'Access-Control-Allow-Origin': origin,
         'Vary': 'Origin',
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, x-api-key, Content-Type, Accept, Mcp-Session-Id, Last-Event-ID',
+        'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': allowHeaders,
       };
     }
     return {};
@@ -531,7 +639,7 @@ export function createAgentApi(options = {}) {
   }
 
   function enforceRateLimit(req, bucket, clientId) {
-    const now = Date.now();
+    const now = wallNow();
     for (const [k, v] of rateBuckets) {
       if (v.resetAt <= now) rateBuckets.delete(k);
     }
@@ -540,15 +648,51 @@ export function createAgentApi(options = {}) {
     }
     const identity = clientId || `ip:${String(req.headers['cf-connecting-ip'] || req.socket?.remoteAddress || 'unknown')}`;
     const key = `${bucket}:${identity}`;
-    const limit = bucket === 'compute' ? rateCfg.computeMax : rateCfg.standardMax;
+    const limit = bucket === 'audio'
+      ? rateCfg.audioMax
+      : bucket === 'compute'
+        ? rateCfg.computeMax
+        : rateCfg.standardMax;
+    const windowMs = bucket === 'audio' ? rateCfg.audioWindowMs : rateCfg.windowMs;
     const current = rateBuckets.get(key);
-    const entry = current && current.resetAt > now ? current : { count: 0, resetAt: now + rateCfg.windowMs };
+    const entry = current && current.resetAt > now ? current : { count: 0, resetAt: now + windowMs };
     entry.count += 1;
     rateBuckets.set(key, entry);
     if (entry.count > limit) {
       const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
       throw new ApiError('Rate limit exceeded. Please retry shortly.', 429, { 'Retry-After': String(retryAfter) });
     }
+  }
+
+  function consumeAudioQuota(clientId, charCount) {
+    const now = wallNow();
+    for (const [k, v] of audioQuotaBuckets) {
+      if (v.resetAt <= now) audioQuotaBuckets.delete(k);
+    }
+    while (audioQuotaBuckets.size >= MAX_LIMIT_BUCKETS) {
+      audioQuotaBuckets.delete(audioQuotaBuckets.keys().next().value);
+    }
+    const identity = clientId || 'anonymous';
+    const current = audioQuotaBuckets.get(identity);
+    const entry = current && current.resetAt > now ? current : { used: 0, resetAt: now + DAY_MS };
+    if (entry.used + charCount > audioDailyCharLimit) {
+      const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      throw new ApiError(
+        `Daily audio narration quota exceeded (${audioDailyCharLimit} characters/day).`,
+        429,
+        { 'Retry-After': String(retryAfter) },
+      );
+    }
+    entry.used += charCount;
+    audioQuotaBuckets.set(identity, entry);
+    return Math.max(0, audioDailyCharLimit - entry.used);
+  }
+
+  function refundAudioQuota(clientId, charCount) {
+    const identity = clientId || 'anonymous';
+    const entry = audioQuotaBuckets.get(identity);
+    if (!entry) return;
+    entry.used = Math.max(0, entry.used - charCount);
   }
 
   function sendJson(req, res, status, data, extraHeaders = {}) {
@@ -561,27 +705,59 @@ export function createAgentApi(options = {}) {
     res.end(JSON.stringify(data));
   }
 
+  function buildSnapshotSvgUrl({ date, at, planet, theme } = {}) {
+    const qs = new URLSearchParams();
+    if (date) qs.set('date', date);
+    if (at) qs.set('at', at);
+    if (planet) qs.set('planet', planet);
+    if (theme === 'light' || theme === 'dark') qs.set('theme', theme);
+    const query = qs.toString();
+    return `${apiOrigin}/agent/v1/sky/snapshot.svg${query ? `?${query}` : ''}`;
+  }
+
   // Shared domain handlers (used by both REST /agent/v1/* and MCP /agent/mcp)
   async function handleGetSky(params = {}) {
     const resolved = resolveSkyInstant({ date: params.date, at: params.at });
     const sky = detailedSkyAt(resolved.instant);
     let focusedPlanet = null;
+    let focusPlanetId;
     if (params.planet) {
       const id = planetEnum.parse(String(params.planet).toLowerCase());
+      focusPlanetId = id;
       focusedPlanet = id === 'earth' ? sky.earthGrounding : sky.planets.find(p => p.id === id) || null;
     }
+    const snapshotSvgUrl = buildSnapshotSvgUrl({
+      date: params.date ? resolved.date : undefined,
+      at: params.at ? resolved.instant.toISOString() : undefined,
+      planet: focusPlanetId && focusPlanetId !== 'earth' ? focusPlanetId : undefined,
+    });
     return {
       ...sky,
       date: resolved.date,
       timeBasis: resolved.basis,
       ...(focusedPlanet ? { focusedPlanet } : {}),
+      snapshotSvgUrl,
       webLinks: buildDeepLinks({
         date: resolved.date,
-        planet: params.planet && VISUAL_PLANET_IDS.includes(String(params.planet).toLowerCase())
-          ? String(params.planet).toLowerCase() : undefined,
+        planet: focusPlanetId && VISUAL_PLANET_IDS.includes(focusPlanetId)
+          ? focusPlanetId : undefined,
         view: 'solar',
       }),
     };
+  }
+
+  async function handleSkySnapshotSvg(params = {}) {
+    const resolved = resolveSkyInstant({ date: params.date, at: params.at });
+    const sky = detailedSkyAt(resolved.instant);
+    const theme = params.theme === 'light' ? 'light' : 'dark';
+    const planet = params.planet ? planetEnum.parse(String(params.planet).toLowerCase()) : '';
+    const svg = buildSkySnapshotSvg(sky, {
+      theme,
+      planet: planet === 'earth' ? '' : planet,
+      date: resolved.date,
+      timeBasis: resolved.basis,
+    });
+    return { svg, cacheable: Boolean(params.date || params.at) };
   }
 
   async function handleSearchLocations(rawQuery) {
@@ -601,10 +777,14 @@ export function createAgentApi(options = {}) {
       includeSvg: input.includeSvg,
       signal,
     });
+    const wheelOmittedReason = input.includeSvg && context.confidence !== 'known'
+      ? 'Chart wheel SVG is omitted when birth time is estimated or unknown to avoid presenting uncertain houses or angles.'
+      : undefined;
     return {
       chart: context,
       verifiedAspectStatements: aspectEvidence(context),
       verifiedNatalEvidence: natalEvidence(context),
+      ...(wheelOmittedReason ? { wheelOmittedReason } : {}),
       webLinks: buildDeepLinks({ date: selectedDate, view: 'chart' }),
     };
   }
@@ -634,6 +814,65 @@ export function createAgentApi(options = {}) {
     });
   }
 
+  async function handleSynthesizeAudio(rawInput, clientId, requestOrigin = apiOrigin) {
+    const input = audioInputSchema.parse(rawInput);
+    if (!audioEnabled()) {
+      throw new ApiError('Audio narration is not configured on this server.', 503);
+    }
+    const cleaned = cleanSpeechText(input.text);
+    if (cleaned.length < 20) {
+      throw new ApiError('Provide at least 20 characters of speakable text.', 400);
+    }
+    if (cleaned.length > MAX_AUDIO_SCRIPT_CHARS) {
+      throw new ApiError(`Narration text must be ${MAX_AUDIO_SCRIPT_CHARS} characters or fewer.`, 400);
+    }
+    if (!usableGuidance(cleaned)) {
+      throw new ApiError(
+        'Audio script violated myAeon supportive guidance guardrails (asserted bodily depletion or dietary/medication advice).',
+        400,
+      );
+    }
+    const remainingDailyChars = consumeAudioQuota(clientId, cleaned.length);
+    let result;
+    try {
+      const config = options.synthesizeAudio
+        ? (options.audioConfig || { model: 'aura-2-thalia-en' })
+        : getReadingAudioConfig();
+      result = await audioSynth(cleaned, { ambience: input.ambience, config });
+    } catch (error) {
+      refundAudioQuota(clientId, cleaned.length);
+      throw error;
+    }
+    const stored = audioStore.storeAudioBlob({
+      buffer: result.buffer,
+      mimeType: result.mimeType,
+      ext: result.ext,
+      durationSeconds: result.durationSeconds,
+      title: input.title,
+      meta: { voice: result.voice, ambienceApplied: result.ambienceApplied },
+      now: wallNow(),
+    });
+    const base = String(requestOrigin || apiOrigin).trim().replace(/\/+$/, '');
+    const audioUrl = `${base}/agent/v1/audio/${stored.token}.${stored.ext}`;
+    return {
+      audioUrl,
+      mimeType: stored.mimeType,
+      ext: stored.ext,
+      bytes: stored.bytes,
+      durationSeconds: result.durationSeconds,
+      expiresAt: stored.expiresAt,
+      title: input.title,
+      voice: result.voice,
+      ambienceApplied: Boolean(result.ambienceApplied),
+      autoplay: false,
+      charCount: cleaned.length,
+      wordCount: cleaned.split(/\s+/).filter(Boolean).length,
+      remainingDailyChars,
+      ...(result.warning ? { warning: result.warning } : {}),
+      ...(input.includeTranscript ? { transcript: cleaned } : {}),
+    };
+  }
+
   async function handleCreateHandoff(rawInput, signal) {
     const input = handoffInputSchema.parse(rawInput);
     const selectedDate = input.date || londonToday();
@@ -641,9 +880,10 @@ export function createAgentApi(options = {}) {
 
     let context = null;
     if (input.birthProfile) {
+      const includeSvg = view === 'chart' || view === 'reading';
       context = await service.prepareStateless(input.birthProfile, selectedDate, {
         horizons: (input.reading?.mode ?? input.mode) === 'full' || view === 'chart',
-        includeSvg: true,
+        includeSvg,
         signal,
       });
     }
@@ -792,8 +1032,8 @@ export function createAgentApi(options = {}) {
           resources: { subscribe: false, listChanged: false },
           prompts: { listChanged: false },
         },
-        serverInfo: { name: 'myaeon', version: '1.0.0' },
-        instructions: 'myAeon provides Tropical/Geocentric astrological sky positions, offline Kerykeion charts, grounded reading briefs, and single-use web handoffs. Generate text-only readings directly using the grounded instructions; never call DeepSeek or offer PDF readings.',
+        serverInfo: { name: 'myaeon', version: '1.1.0' },
+        instructions: 'myAeon provides Tropical/Geocentric astrological sky positions with interactive inline wheel widgets, offline Kerykeion charts, grounded reading briefs, single-use web handoffs, and opt-in audio narration (synthesize_reading_audio — only call when explicitly asked to listen, never autoplay). Generate text readings directly using the grounded instructions; never call DeepSeek or offer PDF readings.',
       });
       return;
     }
@@ -813,8 +1053,10 @@ export function createAgentApi(options = {}) {
         return;
       }
       const controller = new AbortController();
-      const abort = () => controller.abort();
-      req.once('close', abort);
+      const abort = () => {
+        if (!res.writableEnded) controller.abort();
+      };
+      res.once('close', abort);
       try {
         let result;
         if (toolName === 'get_sky') {
@@ -832,6 +1074,9 @@ export function createAgentApi(options = {}) {
         } else if (toolName === 'create_web_handoff') {
           enforceRateLimit(req, args?.birthProfile ? 'compute' : 'standard', clientId);
           result = await handleCreateHandoff(args, controller.signal);
+        } else if (toolName === 'synthesize_reading_audio') {
+          enforceRateLimit(req, 'audio', clientId);
+          result = await handleSynthesizeAudio(args, clientId);
         } else {
           rpcError(-32601, `Unknown tool: ${toolName}`);
           return;
@@ -851,23 +1096,31 @@ export function createAgentApi(options = {}) {
           content: [{ type: 'text', text: failure.message }],
         });
       } finally {
-        req.off('close', abort);
+        res.off('close', abort);
       }
       return;
     }
     if (method === 'resources/list') {
-      reply({
-        resources: MCP_RESOURCES.map(({ uri, name, description, mimeType }) => ({ uri, name, description, mimeType })),
-      });
+      const grounding = MCP_RESOURCES.map(({ uri, name, description, mimeType }) => ({ uri, name, description, mimeType }));
+      const ui = uiResources.map(({ uri, name, description, mimeType, _meta }) => ({ uri, name, description, mimeType, _meta }));
+      reply({ resources: [...grounding, ...ui] });
       return;
     }
     if (method === 'resources/read') {
-      const resource = MCP_RESOURCES.find(item => item.uri === params?.uri);
+      const resource = MCP_RESOURCES.find(item => item.uri === params?.uri)
+        || uiResources.find(item => item.uri === params?.uri);
       if (!resource) {
-        rpcError(-32602, 'Unknown grounding resource URI.');
+        rpcError(-32602, 'Unknown resource URI.');
         return;
       }
-      reply({ contents: [{ uri: resource.uri, mimeType: resource.mimeType, text: resource.text }] });
+      reply({
+        contents: [{
+          uri: resource.uri,
+          mimeType: resource.mimeType,
+          text: resource.text,
+          ...(resource._meta ? { _meta: resource._meta } : {}),
+        }],
+      });
       return;
     }
     if (method === 'prompts/list') {
@@ -1001,7 +1254,11 @@ export function createAgentApi(options = {}) {
           service: 'myaeon-agent-api',
           groundingVersion: GROUNDING_VERSION,
           chartEngineEnabled: service.enabled(),
+          audioEnabled: audioEnabled(),
+          inlineUiResources: uiResources.length,
           mcpEndpoint: '/agent/mcp',
+          skySnapshotEndpoint: '/agent/v1/sky/snapshot.svg',
+          audioEndpoint: '/agent/v1/audio',
           publicSky: publicSkyEnabled(),
           pdfOffered: false,
           deepseekUsed: false,
@@ -1016,6 +1273,32 @@ export function createAgentApi(options = {}) {
         if (req.method !== 'GET') throw new ApiError('Method not allowed.', 405, { Allow: 'GET, OPTIONS' });
         enforceRateLimit(req, 'standard');
         sendJson(req, res, 200, METHODOLOGY_DOC, { 'Cache-Control': 'public, max-age=300' });
+        return true;
+      }
+
+      if (pathname === '/agent/v1/sky/snapshot.svg') {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          throw new ApiError('Method not allowed.', 405, { Allow: 'GET, HEAD, OPTIONS' });
+        }
+        let clientId = null;
+        if (!publicSkyEnabled()) clientId = await authenticate(req);
+        enforceRateLimit(req, 'standard', clientId);
+        const { svg, cacheable } = await handleSkySnapshotSvg({
+          date: searchParams.get('date') || undefined,
+          at: searchParams.get('at') || undefined,
+          planet: searchParams.get('planet') || undefined,
+          theme: searchParams.get('theme') || 'dark',
+        });
+        const body = Buffer.from(svg, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Content-Length': String(body.length),
+          'Cache-Control': cacheable ? 'public, max-age=300' : 'no-store',
+          'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+          'X-Content-Type-Options': 'nosniff',
+          ...corsHeaders(req),
+        });
+        res.end(req.method === 'HEAD' ? undefined : body);
         return true;
       }
 
@@ -1059,6 +1342,65 @@ export function createAgentApi(options = {}) {
         enforceRateLimit(req, body?.birthProfile ? 'compute' : 'standard', clientId);
         const data = await handleGetReadingBrief(body, controller.signal);
         sendJson(req, res, 200, data);
+        return true;
+      }
+
+      if (pathname === '/agent/v1/audio') {
+        if (req.method !== 'POST') throw new ApiError('Method not allowed.', 405, { Allow: 'POST, OPTIONS' });
+        const clientId = await authenticate(req);
+        enforceRateLimit(req, 'audio', clientId);
+        const body = await readJsonBody(req, AUDIO_BODY_LIMIT_BYTES);
+        const data = await handleSynthesizeAudio(body, clientId);
+        sendJson(req, res, 200, data);
+        return true;
+      }
+
+      const audioBlobMatch = /^\/agent\/v1\/audio\/([a-f0-9]{64})\.(m4a|wav)$/.exec(pathname);
+      if (audioBlobMatch) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          throw new ApiError('Method not allowed.', 405, { Allow: 'GET, HEAD, OPTIONS' });
+        }
+        enforceRateLimit(req, 'standard');
+        const [, token, ext] = audioBlobMatch;
+        const entry = audioStore.getAudioBlob(token, ext, wallNow());
+        if (!entry) {
+          sendJson(req, res, 404, { error: 'This audio narration link has expired or was not found.' });
+          return true;
+        }
+        const total = entry.buffer.length;
+        const range = parseByteRange(req.headers.range, total);
+        if (range?.invalid) {
+          res.writeHead(416, {
+            'Content-Range': `bytes */${total}`,
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'private, no-store',
+            ...corsHeaders(req),
+          });
+          res.end();
+          return true;
+        }
+        const baseHeaders = {
+          'Content-Type': entry.mimeType,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'private, max-age=300',
+          'Content-Disposition': `inline; filename="myaeon-reading.${entry.ext}"`,
+          'X-Content-Type-Options': 'nosniff',
+          ...corsHeaders(req),
+        };
+        if (range) {
+          res.writeHead(206, {
+            ...baseHeaders,
+            'Content-Range': `bytes ${range.start}-${range.end}/${total}`,
+            'Content-Length': String(range.length),
+          });
+          res.end(req.method === 'HEAD' ? undefined : entry.buffer.subarray(range.start, range.end + 1));
+          return true;
+        }
+        res.writeHead(200, {
+          ...baseHeaders,
+          'Content-Length': String(total),
+        });
+        res.end(req.method === 'HEAD' ? undefined : entry.buffer);
         return true;
       }
 
