@@ -9,7 +9,7 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: { absolute: "myAeon · Personal Astrology Readings & Birth Charts" },
   description: DESCRIPTION,
-  alternates: { canonical: `${SITE_URL}/` },
+  alternates: { canonical: SITE_URL },
   openGraph: {
     title: "myAeon · A little perspective. A wider sky.",
     description:
@@ -44,12 +44,20 @@ const structuredData = {
         name: "Ethan James Farrell",
         url: "https://ethan-james.co.uk/",
       },
+      disambiguatingDescription:
+        "Independent UK philosophical, sacred-text and contemplative research institute founded by Ethan James Farrell; unaffiliated with acuityinstitute.com.",
+      sameAs: [
+        "https://github.com/sensuslab",
+        "https://github.com/ejfsensus",
+        "https://www.linkedin.com/in/ethanjamesfarrell",
+        "https://ethan-james.co.uk/",
+      ],
     },
     {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       name: SITE_NAME,
-      url: `${SITE_URL}/`,
+      url: SITE_URL,
       inLanguage: "en-GB",
       publisher: { "@id": ORGANIZATION_ID },
     },
