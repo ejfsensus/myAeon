@@ -624,6 +624,9 @@ export default function LandingPage() {
           <p>Your cosmic astrological guide.</p>
         </div>
         <div className="landing-footer-links">
+          <Link href="/birth-chart">Birth chart</Link>
+          <Link href="/transits">Transits</Link>
+          <Link href="/zeus">Talk to Zeus</Link>
           <button type="button" onClick={() => setGuideOpen(true)}>
             User guide
           </button>
